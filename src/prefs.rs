@@ -7,6 +7,7 @@ use gtk::{gdk, gio, glib};
 use libadwaita as adw;
 
 use crate::extension::ExtensionState;
+use crate::i18n::tr;
 use crate::window::skin_tone_value;
 use std::cell::RefCell;
 
@@ -22,7 +23,7 @@ pub fn open(parent: &adw::ApplicationWindow, settings: &gio::Settings) {
         }
 
         let win = adw::Window::builder()
-            .title("Preferences")
+            .title(tr("Preferences"))
             .transient_for(parent)
             .modal(true)
             .default_width(600)
@@ -52,12 +53,12 @@ pub fn open(parent: &adw::ApplicationWindow, settings: &gio::Settings) {
         page.set_margin_end(12);
 
         // ------------------------------------------------------ Extension --
-        section(&page, "Extension");
+        section(&page, tr("Extension"));
 
         let group = adw::PreferencesGroup::new();
         let paste_row = adw::SwitchRow::builder()
-            .title("Paste automatically")
-            .subtitle("Paste the selected emoji directly into the focused window (requires the GNOME Shell extension)")
+            .title(tr("Paste automatically"))
+            .subtitle(tr("Paste the selected emoji directly into the focused window (requires the GNOME Shell extension)"))
             .sensitive(false)
             .build();
         paste_row.set_active(settings.boolean("paste-on-select"));
@@ -76,7 +77,7 @@ pub fn open(parent: &adw::ApplicationWindow, settings: &gio::Settings) {
                 }
             }
         });
-        let badge = gtk::Label::new(Some("● Not installed"));
+        let badge = gtk::Label::new(Some(tr("● Not installed")));
         badge.add_css_class("not-installed");
         badge.set_valign(gtk::Align::Center);
         ExtensionState::get().connect_changed({
@@ -85,11 +86,11 @@ pub fn open(parent: &adw::ApplicationWindow, settings: &gio::Settings) {
             move |present| {
                 row.set_sensitive(present);
                 if present {
-                    badge.set_text("● Installed");
+                    badge.set_text(tr("● Installed"));
                     badge.remove_css_class("not-installed");
                     badge.add_css_class("installed");
                 } else {
-                    badge.set_text("● Not installed");
+                    badge.set_text(tr("● Not installed"));
                     badge.remove_css_class("installed");
                     badge.add_css_class("not-installed");
                 }
@@ -99,11 +100,11 @@ pub fn open(parent: &adw::ApplicationWindow, settings: &gio::Settings) {
         group.add(&paste_row);
 
         let ext_row = adw::ActionRow::builder()
-            .title("GNOME Shell Extension")
-            .subtitle("Ships with the emoxidize packages; install the extension (see the project README) and run: gnome-extensions enable emoxidize@hakergeniusz")
+            .title(tr("GNOME Shell Extension"))
+            .subtitle(tr("Ships with the emoxidize packages; install the extension (see the project README) and run: gnome-extensions enable emoxidize@hakergeniusz"))
             .build();
         let get_ext = gtk::LinkButton::builder()
-            .label("Install guide")
+            .label(tr("Install guide"))
             .uri("https://github.com/hakergeniusz/emoxidize#gnome-shell-paste-bridge")
             .build();
         get_ext.set_valign(gtk::Align::Center);
@@ -112,12 +113,12 @@ pub fn open(parent: &adw::ApplicationWindow, settings: &gio::Settings) {
         page.append(&group);
 
         // -------------------------------------------------------- Behavior --
-        section(&page, "Behavior");
+        section(&page, tr("Behavior"));
 
         let group = adw::PreferencesGroup::new();
         let multi_row = adw::SwitchRow::builder()
-            .title("Multi-emoji mode")
-            .subtitle("Select multiple emojis consecutively before pasting")
+            .title(tr("Multi-emoji mode"))
+            .subtitle(tr("Select multiple emojis consecutively before pasting"))
             .build();
         multi_row.set_active(settings.boolean("multi-emoji"));
         multi_row.connect_active_notify({
@@ -138,8 +139,8 @@ pub fn open(parent: &adw::ApplicationWindow, settings: &gio::Settings) {
         group.add(&multi_row);
 
         let delay_row = adw::ActionRow::builder()
-            .title("Paste delay (ms)")
-            .subtitle("Time to wait after the last emoji selection before pasting")
+            .title(tr("Paste delay (ms)"))
+            .subtitle(tr("Time to wait after the last emoji selection before pasting"))
             .build();
         let delay_spin = gtk::SpinButton::with_range(0.0, 1000.0, 50.0);
         delay_spin.set_valign(gtk::Align::Center);
@@ -188,12 +189,12 @@ pub fn open(parent: &adw::ApplicationWindow, settings: &gio::Settings) {
         page.append(&group);
 
         // ------------------------------------------------------ Appearance --
-        section(&page, "Appearance");
+        section(&page, tr("Appearance"));
 
         let group = adw::PreferencesGroup::new();
         let tone_row = adw::ActionRow::builder()
-            .title("Skin tone")
-            .subtitle("Default skin tone used for emojis that support it")
+            .title(tr("Skin tone"))
+            .subtitle(tr("Default skin tone used for emojis that support it"))
             .build();
         let tones = ["👍", "👍🏻", "👍🏼", "👍🏽", "👍🏾", "👍🏿", "👍🏻👍🏿"];
         let model = gtk::StringList::new(&tones);
@@ -225,8 +226,8 @@ pub fn open(parent: &adw::ApplicationWindow, settings: &gio::Settings) {
         group.add(&tone_row);
 
         let cols_row = adw::ActionRow::builder()
-            .title("Columns")
-            .subtitle("Number of columns in the emoji grid")
+            .title(tr("Columns"))
+            .subtitle(tr("Number of columns in the emoji grid"))
             .build();
         let cols_spin = gtk::SpinButton::with_range(5.0, 15.0, 1.0);
         cols_spin.set_valign(gtk::Align::Center);
@@ -254,12 +255,12 @@ pub fn open(parent: &adw::ApplicationWindow, settings: &gio::Settings) {
         page.append(&group);
 
         // ----------------------------------------------------------- System --
-        section(&page, "System");
+        section(&page, tr("System"));
 
         let group = adw::PreferencesGroup::new();
         let bg_row = adw::SwitchRow::builder()
-            .title("Run in background")
-            .subtitle("Keep the app running after closing for faster startup")
+            .title(tr("Run in background"))
+            .subtitle(tr("Keep the app running after closing for faster startup"))
             .build();
         bg_row.set_active(settings.boolean("run-in-background"));
         bg_row.connect_active_notify({
@@ -280,8 +281,8 @@ pub fn open(parent: &adw::ApplicationWindow, settings: &gio::Settings) {
         group.add(&bg_row);
 
         let shortcut_row = adw::ActionRow::builder()
-            .title("Keyboard shortcut")
-            .subtitle("Add this command to your system's keyboard settings to open Emoxidize with a shortcut")
+            .title(tr("Keyboard shortcut"))
+            .subtitle(tr("Add this command to your system's keyboard settings to open Emoxidize with a shortcut"))
             .build();
         let command = shortcut_command();
         let cmd_entry = gtk::Entry::new();
@@ -292,7 +293,7 @@ pub fn open(parent: &adw::ApplicationWindow, settings: &gio::Settings) {
         let copy_btn = gtk::Button::new();
         copy_btn.set_icon_name("edit-copy-symbolic");
         copy_btn.add_css_class("circular");
-        copy_btn.set_tooltip_text(Some("Copy command"));
+        copy_btn.set_tooltip_text(Some(tr("Copy command")));
         copy_btn.set_valign(gtk::Align::Center);
         {
             let command = command.clone();

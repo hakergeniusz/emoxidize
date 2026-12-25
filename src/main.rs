@@ -4,6 +4,7 @@
 
 mod emoji_data;
 mod extension;
+mod i18n;
 mod prefs;
 mod store;
 mod window;

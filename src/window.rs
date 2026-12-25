@@ -12,6 +12,7 @@ use crate::extension::ExtensionState;
 use crate::prefs;
 use crate::store::Recents;
 use crate::APP_ID;
+use crate::i18n::tr;
 
 /// (glyph, tooltip) for the ten category tabs, in display order.
 const CATEGORIES: [(&str, &str); 10] = [
@@ -165,10 +166,10 @@ impl Picker {
         gear.set_icon_name("preferences-system-symbolic");
         gear.add_css_class("flat");
         gear.add_css_class("circular");
-        gear.set_tooltip_text(Some("Preferences"));
+        gear.set_tooltip_text(Some(tr("Preferences")));
 
         let entry = gtk::SearchEntry::new();
-        entry.set_placeholder_text(Some("Search emojis..."));
+        entry.set_placeholder_text(Some(tr("Search emojis...")));
         // Keep the entry's natural width small so the window width is driven
         // by the grid (width ≈ 60·columns + 33), not by the top bar.
         entry.set_width_chars(18);
@@ -179,7 +180,7 @@ impl Picker {
         close.set_icon_name("window-close-symbolic");
         close.add_css_class("flat");
         close.add_css_class("circular");
-        close.set_tooltip_text(Some("Close"));
+        close.set_tooltip_text(Some(tr("Close")));
 
         header.set_title_widget(Some(&entry));
         header.pack_start(&gear);
@@ -215,7 +216,7 @@ impl Picker {
         for (glyph, name) in CATEGORIES {
             let tab = gtk::Button::with_label(glyph);
             tab.add_css_class("category-tab");
-            tab.set_tooltip_text(Some(name));
+            tab.set_tooltip_text(Some(tr(name)));
             // VS16-carrying glyphs (✈️, ❤️) must not inflate the bar.
             if let Some(label) = tab.child().and_downcast::<gtk::Label>() {
                 label.set_max_width_chars(1);

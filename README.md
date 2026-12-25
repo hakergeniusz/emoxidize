@@ -154,6 +154,17 @@ regenerate:
 python3 tools/gen_emoji_data.py
 ```
 
+## Localization
+
+The UI is available in English, Polish, German, French and Spanish.
+The language follows `LANGUAGE`/`LC_ALL`/`LANG` (like gettext); set
+`EMOXIDIZE_LANG=pl` (or `de`, `fr`, `es`, `en`) to override it. Strings live
+in `src/i18n.rs` — one match per language, keyed by the English source
+string, with English as the fallback. Layout notes for translators: every
+translation must keep the same `{}` placeholders in the same order as the
+English source. The emoji catalog (`src/emoji_data.rs`, names and search
+keywords from Unicode CLDR) is not translated.
+
 ## Repository layout
 
 ```
