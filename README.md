@@ -157,7 +157,7 @@ python3 tools/gen_emoji_data.py
 ## Localization
 
 The UI is available in English, Polish, German, French and Spanish.
-The language follows `$APP_LANG` (explicit override) → `LANGUAGE` →
+The language follows `EMOXIDIZE_LANG` (explicit override) → `LANGUAGE` →
 `LC_ALL` → `LC_MESSAGES` → `LANG` (like gettext); set `EMOXIDIZE_LANG=pl` (or `de`, `fr`, `es`, `en`) to override it. Strings live
 in `src/i18n.rs` — one match per language, keyed by the English source
 string, with English as the fallback. A locale of C/POSIX disables translations entirely (English), matching gettext. Layout notes for translators: every
