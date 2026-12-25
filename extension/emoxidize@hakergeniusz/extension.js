@@ -50,6 +50,10 @@ export default class EmoxidizePasteBridge extends Extension {
             }
         );
 
+        // GJS requires all five arguments (path, interface, method callback,
+        // get-property callback, set-property callback). Omitting the last one
+        // throws a TypeError and leaves the extension in the ERROR state while
+        // the bus name is already owned — the picker then thinks Paste works.
         this._regId = Gio.DBus.session.register_object(
             OBJECT_PATH,
             this._interface,
@@ -58,12 +62,30 @@ export default class EmoxidizePasteBridge extends Extension {
                     this._paste(args[0].unpack());
                 }
             },
+            null,
             null
         );
 
-        this._keyboard = Clutter.get_default_backend()
-            .get_default_seat()
-            .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        // Virtual input devices are not available on every backend/session.
+        // Keep the bridge (and its clipboard fallback) alive if one cannot be
+        // created: only Ctrl+V injection should be disabled.
+        // Clutter.get_default_backend() is gone in recent shells (GNOME 51),
+        // so prefer the backend of the shell's own stage; the legacy call is
+        // kept as a fallback for older versions.
+        try {
+            const backend =
+                global.stage?.context?.get_backend?.() ??
+                Clutter.get_default_backend?.();
+            this._keyboard =
+                backend
+                    ?.get_default_seat()
+                    ?.create_virtual_device(
+                        Clutter.InputDeviceType.KEYBOARD_DEVICE
+                    ) ?? null;
+        } catch (e) {
+            this._keyboard = null;
+            logError(e, `[${this.metadata.uuid}] virtual keyboard unavailable`);
+        }
     }
 
     disable() {
