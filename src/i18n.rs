@@ -43,17 +43,40 @@ pub fn set_for_tests(lang: Lang) {
     let _ = LANG.set(lang);
 }
 
+/// Parse one locale value (e.g. "pl_PL.UTF-8@euro") into a language.
+/// "C" and "POSIX" are not languages — they map to no language.
+fn from_locale(v: &str) -> Option<Lang> {
+    let v = v.trim();
+    if v.is_empty() || v == "C" || v == "POSIX" {
+        return None;
+    }
+    Lang::from_code(v.split(['.', '@']).next().unwrap_or("").trim())
+}
+
+/// Locale resolution, gettext-style:
+/// `$<APP>_LANG` (explicit override) → `LANGUAGE` → `LC_ALL` → `LC_MESSAGES` → `LANG`.
+/// A locale of "C"/"POSIX" disables translations entirely (English), matching
+/// gettext: LANGUAGE is ignored when the locale is C.
 fn detect() -> Lang {
-    for var in [ENV_VAR, "LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"] {
-        let Ok(val) = std::env::var(var) else { continue };
-        for part in val.split(':') {
-            let base = part.split(['.', '@']).next().unwrap_or("").trim();
-            if let Some(lang) = Lang::from_code(base) {
-                return lang;
+    if let Ok(v) = std::env::var(ENV_VAR) {
+        return from_locale(&v).unwrap_or(Lang::English);
+    }
+    let effective = ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .iter()
+        .filter_map(|k| std::env::var(k).ok())
+        .map(|v| v.trim().to_string())
+        .find(|v| !v.is_empty());
+    let is_c = effective.as_deref().is_none_or(|e| e == "C" || e == "POSIX");
+    if !is_c {
+        if let Ok(v) = std::env::var("LANGUAGE") {
+            for part in v.split(':') {
+                if let Some(lang) = from_locale(part) {
+                    return lang;
+                }
             }
         }
     }
-    Lang::English
+    effective.and_then(|e| from_locale(&e)).unwrap_or(Lang::English)
 }
 
 /// The language the UI uses (detected once on first use).
