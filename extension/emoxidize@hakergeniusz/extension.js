@@ -45,7 +45,7 @@ export default class EmoxidizePasteBridge extends Extension {
             BUS_NAME,
             Gio.BusNameOwnerFlags.NONE,
             null,
-            (conn, name) => {
+            (_conn, name) => {
                 log(`[${this.metadata.uuid}] lost bus name ${name}`);
             }
         );
@@ -57,9 +57,31 @@ export default class EmoxidizePasteBridge extends Extension {
         this._regId = Gio.DBus.session.register_object(
             OBJECT_PATH,
             this._interface,
-            (conn, sender, path, iface, method, args) => {
-                if (method === 'Paste') {
-                    this._paste(args[0].unpack());
+            (_conn, _sender, _path, _iface, method, params, invocation) => {
+                if (method !== 'Paste') {
+                    invocation.return_dbus_error(
+                        'org.freedesktop.DBus.Error.UnknownMethod',
+                        `Unknown method: ${method}`
+                    );
+                    return;
+                }
+                try {
+                    // `params` is a GLib.Variant tuple `(s)`, not a JS array.
+                    const [text] = params.deepUnpack();
+                    if (typeof text !== 'string') {
+                        throw new Error('Paste expects a string argument');
+                    }
+                    this._paste(text);
+                    // Complete the call so the picker can tell a committed
+                    // clipboard write from a timeout (which triggers its own
+                    // fallback).
+                    invocation.return_value(new GLib.Variant('()', []));
+                } catch (e) {
+                    logError(e, `[${this.metadata.uuid}] Paste failed`);
+                    invocation.return_dbus_error(
+                        'io.github.hakergeniusz.Emoxidize.Error',
+                        e.message ?? 'Paste failed'
+                    );
                 }
             },
             null,
@@ -106,23 +128,21 @@ export default class EmoxidizePasteBridge extends Extension {
     }
 
     _paste(text) {
-        try {
-            St.Clipboard.get_default().set(St.ClipboardType.CLIPBOARD, text);
-            this._retries = 0;
-            this._pasteWhenPickerGone();
-        } catch (e) {
-            logError(e, `[${this.metadata.uuid}] Paste failed`);
-        }
+        // Propagate clipboard errors to the D-Bus caller; the invocation
+        // callback turns them into a D-Bus error reply.
+        St.Clipboard.get_default().set(St.ClipboardType.CLIPBOARD, text);
+        this._retries = 0;
+        this._pasteWhenPickerGone();
     }
 
     _pasteWhenPickerGone() {
         if (!this._pickerHasFocus()) {
-            this._injectCtrlV();
+            this._injectSafely();
             return;
         }
         if (this._retries >= 5) {
             // Focus never came back; paste anyway.
-            this._injectCtrlV();
+            this._injectSafely();
             return;
         }
         this._retries += 1;
@@ -140,6 +160,16 @@ export default class EmoxidizePasteBridge extends Extension {
         }
         const wmClass = win.get_wm_class();
         return typeof wmClass === 'string' && /emoxidize/i.test(wmClass);
+    }
+
+    _injectSafely() {
+        // Deferred injection cannot propagate to the original D-Bus call,
+        // so log its errors instead of aborting the timeout callback.
+        try {
+            this._injectCtrlV();
+        } catch (e) {
+            logError(e, `[${this.metadata.uuid}] Ctrl+V injection failed`);
+        }
     }
 
     _injectCtrlV() {
