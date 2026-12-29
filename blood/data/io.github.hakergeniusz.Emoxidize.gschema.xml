@@ -38,6 +38,12 @@
       <range min="0" max="1000"/>
       <summary>Time to wait after the last emoji selection before pasting</summary>
     </key>
+    <key name="theme" type="i">
+      <default>0</default>
+      <range min="0" max="2"/>
+      <summary>Color scheme</summary>
+      <description>0 follows the system color scheme, 1 forces light and 2 forces dark.</description>
+    </key>
     <key name="recents" type="as">
       <default>[]</default>
       <summary>Internal: mirror of the most-recently-selected emojis</summary>

@@ -1,6 +1,6 @@
 # Emoxidize
 
-**Emoxidize — Blood rewrite beta fork of the clean-room Emojify emoji picker, specified in `SPEC.md`. Beta Flatpak app ID `io.github.hakergeniusz.Emoxidize-blood`. The original MIT-licensed Rust implementation and the Blood rewrite live side by side in this repository; the Blood fork is licensed under MITNC-1.0.**
+**Emoxidize — Blood rewrite of the clean-room Emojify emoji picker, specified in `SPEC.md`. Flatpak app ID `io.github.hakergeniusz.Emoxidize-blood`. The Blood implementation is the maintained replacement for the archived MIT-licensed Rust original; the Blood fork is licensed under MITNC-1.0.**
 
 Emoxidize is a single-instance GTK4/libadwaita emoji picker. The original app was
 written in Rust; the beta Blood fork under `blood/` is written in Blood 0.0.26
@@ -12,8 +12,10 @@ using `blood-gtk` and implements the behaviour documented in [SPEC.md](SPEC.md)
 ## Features
 
 - **Picker window** (default 333×400 at 5 columns; width ≈ 60·columns + 33):
-  top bar with settings gear, live search entry (“Search emojis...”, built-in
-  clear button) and close button; scrollable emoji grid with an accent-coloured
+  top bar with live search entry (“Search emojis...”, built-in clear button)
+  and a right-side hamburger menu next to the close button (Settings, Theme
+  with System/Light/Dark, and About Emoxidize using the native GNOME about
+  window); scrollable emoji grid with an accent-coloured
   focus ring; bottom category bar with ten tabs — 🕘 Recents, 😀 Smileys,
   ✋ People, 🐶 Animals, 🍎 Food, ✈️ Travel, ⚽ Activities, 💡 Objects,
   ❤️ Symbols, 🏁 Flags — the active tab highlighted with an accent pill.
@@ -33,9 +35,9 @@ using `blood-gtk` and implements the behaviour documented in [SPEC.md](SPEC.md)
 - **GSettings** schema `io.github.hakergeniusz.Emoxidize`:
   `run-in-background`, `columns` (5–15, default 5), `skin-tone` enum
   (default/light/medium-light/medium/medium-dark/dark/**all**),
-  `paste-on-select`, `multi-emoji`, `timeout-ms` (0–1000) and an internal
-  `recents` mirror. All keys apply live (external writes via `gsettings set`
-  are picked up while running).
+  `paste-on-select`, `multi-emoji`, `timeout-ms` (0–1000), `theme` (0 system /
+  1 light / 2 dark) and an internal `recents` mirror. All keys apply live
+  (external writes via `gsettings set` are picked up while running).
 - **Recents**: most-recent-first, de-duplicated, capped at 40 entries,
   persisted in `$XDG_DATA_HOME/emoxidize/recents.txt`.
 - **Preferences window** (600×770): Extension section (paste-automatically

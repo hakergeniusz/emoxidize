@@ -198,6 +198,35 @@ extern void adw_action_row_add_suffix(gpointer row, gpointer child);
 extern gpointer adw_switch_row_new(void);
 extern gboolean adw_switch_row_get_active(gpointer row);
 extern void adw_switch_row_set_active(gpointer row, gboolean active);
+extern gpointer adw_about_window_new(void);
+extern void adw_about_window_set_application_name(gpointer self, const char *name);
+extern void adw_about_window_set_application_icon(gpointer self, const char *icon);
+extern void adw_about_window_set_developer_name(gpointer self, const char *name);
+extern void adw_about_window_set_version(gpointer self, const char *version);
+extern void adw_about_window_set_release_notes_version(gpointer self, const char *version);
+extern void adw_about_window_set_release_notes(gpointer self, const char *notes);
+extern void adw_about_window_set_comments(gpointer self, const char *comments);
+extern void adw_about_window_set_website(gpointer self, const char *website);
+extern void adw_about_window_set_issue_url(gpointer self, const char *url);
+extern void adw_about_window_set_copyright(gpointer self, const char *copyright);
+extern void adw_about_window_set_license_type(gpointer self, int license_type);
+extern void adw_about_window_set_license(gpointer self, const char *license);
+extern gpointer adw_style_manager_get_default(void);
+extern void adw_style_manager_set_color_scheme(gpointer self, int scheme);
+
+/* GMenu / menu button / actions */
+extern gpointer g_menu_new(void);
+extern void g_menu_append(gpointer menu, const char *label, const char *action);
+extern void g_menu_append_submenu(gpointer menu, const char *label, gpointer submenu);
+extern gpointer g_simple_action_new(const char *name, gpointer parameter_type);
+extern gpointer g_simple_action_group_new(void);
+extern void g_action_map_add_action(gpointer action_map, gpointer action);
+extern void gtk_widget_insert_action_group(gpointer w, const char *prefix, gpointer group);
+extern gpointer gtk_menu_button_new(void);
+extern void gtk_menu_button_set_icon_name(gpointer mb, const char *icon);
+extern void gtk_menu_button_set_menu_model(gpointer mb, gpointer menu_model);
+extern void gtk_menu_button_set_primary(gpointer mb, gboolean primary);
+extern void gtk_menu_button_set_has_frame(gpointer mb, gboolean has_frame);
 
 enum { EV_CLICKED = 1u, EV_TEXT_CHANGED = 3u, EV_VALUE_CHANGED = 4u,
        EV_CLOSE_REQUEST = 7u, EV_SIGNAL = 17u, EV_ACTIVATED = 18u,
@@ -1112,4 +1141,103 @@ int32_t blood_emo_css_apply(const char *css) {
     gtk_style_context_add_provider_for_display(display, provider, 600u);
     g_object_unref(provider);
     return 1;
+}
+
+
+/* ---- Header hamburger menu, theme and About page ---- */
+
+static void on_menu_action(gpointer action, gpointer parameter, gpointer user_data) {
+    (void)action;
+    (void)parameter;
+    uint64_t packed = (uint64_t)(uintptr_t)user_data;
+    uint32_t slot = (uint32_t)(packed >> 32);
+    int32_t id = (int32_t)(packed & 0xFFFFFFFFu);
+    push_event(EV_CLICKED, slot, (int64_t)id, 0, NULL, 0);
+}
+
+static void add_menu_action(gpointer group, const char *name, uint32_t slot, int32_t id) {
+    gpointer action = g_simple_action_new(name, NULL);
+    if (!action) return;
+    uint64_t packed = ((uint64_t)slot << 32) | (uint32_t)id;
+    (void)g_signal_connect_data(action, "activate", (GCallback)on_menu_action,
+        (gpointer)(uintptr_t)packed, NULL, 0);
+    g_action_map_add_action(group, action);
+}
+
+uint64_t blood_emo_menu_button_new(uint64_t win, const char *tooltip,
+                                   const char *settings_label, const char *theme_label,
+                                   const char *system_label, const char *light_label,
+                                   const char *dark_label, const char *about_label,
+                                   uint32_t slot) {
+    if (!win) return 0;
+    gpointer group = g_simple_action_group_new();
+    if (!group) return 0;
+    add_menu_action(group, "settings", slot, 0);
+    add_menu_action(group, "theme-system", slot, 1);
+    add_menu_action(group, "theme-light", slot, 2);
+    add_menu_action(group, "theme-dark", slot, 3);
+    add_menu_action(group, "about", slot, 4);
+    gtk_widget_insert_action_group((gpointer)(uintptr_t)win, "win", group);
+
+    gpointer theme = g_menu_new();
+    if (theme) {
+        g_menu_append(theme, system_label ? system_label : "System", "win.theme-system");
+        g_menu_append(theme, light_label ? light_label : "Light", "win.theme-light");
+        g_menu_append(theme, dark_label ? dark_label : "Dark", "win.theme-dark");
+    }
+    gpointer menu = g_menu_new();
+    if (menu) {
+        g_menu_append(menu, settings_label ? settings_label : "Settings", "win.settings");
+        if (theme) g_menu_append_submenu(menu, theme_label ? theme_label : "Theme", theme);
+        g_menu_append(menu, about_label ? about_label : "About Emoxidize", "win.about");
+    }
+    gpointer mb = gtk_menu_button_new();
+    if (!mb) return 0;
+    g_object_ref_sink(mb);
+    gtk_menu_button_set_icon_name(mb, "open-menu-symbolic");
+    gtk_menu_button_set_primary(mb, 1);
+    gtk_menu_button_set_has_frame(mb, 0);
+    if (menu) gtk_menu_button_set_menu_model(mb, menu);
+    if (tooltip) gtk_widget_set_tooltip_text(mb, tooltip);
+    return (uint64_t)(uintptr_t)mb;
+}
+
+void blood_emo_set_theme(int32_t theme) {
+    gpointer manager = adw_style_manager_get_default();
+    if (!manager) return;
+    int scheme = 0; /* ADW_COLOR_SCHEME_DEFAULT */
+    if (theme == 1) scheme = 1; /* ADW_COLOR_SCHEME_FORCE_LIGHT */
+    else if (theme == 2) scheme = 4; /* ADW_COLOR_SCHEME_FORCE_DARK */
+    adw_style_manager_set_color_scheme(manager, scheme);
+}
+
+static gpointer g_about_window = NULL;
+
+void blood_emo_show_about(uint64_t parent, const char *app_name, const char *icon,
+                          const char *version, const char *comments,
+                          const char *developer, const char *copyright,
+                          const char *website, const char *issue_url,
+                          const char *release_notes, const char *license_text) {
+    if (!g_about_window) {
+        g_about_window = adw_about_window_new();
+        if (!g_about_window) return;
+        g_object_ref_sink(g_about_window);
+        if (parent) gtk_window_set_transient_for(g_about_window, (gpointer)(uintptr_t)parent);
+        gtk_window_set_modal(g_about_window, 1);
+        gtk_window_set_hide_on_close(g_about_window, 1);
+        adw_about_window_set_application_name(g_about_window, app_name ? app_name : "Emoxidize");
+        adw_about_window_set_application_icon(g_about_window,
+            icon ? icon : "io.github.hakergeniusz.Emoxidize-blood");
+        adw_about_window_set_version(g_about_window, version ? version : "1.0.0");
+        adw_about_window_set_comments(g_about_window, comments ? comments : "");
+        adw_about_window_set_developer_name(g_about_window, developer ? developer : "hakergeniusz");
+        adw_about_window_set_copyright(g_about_window, copyright ? copyright : "© 2026 hakergeniusz");
+        adw_about_window_set_website(g_about_window, website ? website : "");
+        adw_about_window_set_issue_url(g_about_window, issue_url ? issue_url : "");
+        adw_about_window_set_release_notes_version(g_about_window, version ? version : "1.0.0");
+        adw_about_window_set_release_notes(g_about_window, release_notes ? release_notes : "");
+        adw_about_window_set_license_type(g_about_window, 1 /* GTK_LICENSE_CUSTOM */);
+        adw_about_window_set_license(g_about_window, license_text ? license_text : "MITNC-1.0");
+    }
+    gtk_window_present(g_about_window);
 }
