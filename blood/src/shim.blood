@@ -24,6 +24,7 @@ pub extern service Emo {
     fn bridge_paste(text: std.ffi.CStr) -> i32 = "blood_emo_bridge_paste"
     fn clipboard_set(text: std.ffi.CStr) -> i32 = "blood_emo_clipboard_set"
     fn clipboard_get(mut out: [u8]) -> i64 = "blood_emo_clipboard_get"
+    fn clipboard_store(slot: u32) -> i32 = "blood_emo_clipboard_store"
 
     fn widget_set_visible(w: u64, vis: i32) = "blood_emo_widget_set_visible"
     fn widget_get_visible(w: u64) -> i32 = "blood_emo_widget_get_visible"
@@ -187,6 +188,9 @@ pub fn bridge_paste(text: str) -> bool needs { Emo } {
 }
 pub fn clipboard_set(text: str) -> bool needs { Emo } {
     provide { std.mem.Arena } { Emo.clipboard_set(to_cstr(text)) != 0i32 }
+}
+pub fn clipboard_store(slot: u32) -> bool needs { Emo } {
+    Emo.clipboard_store(slot) != 0i32
 }
 pub fn clipboard_get() -> str needs { Emo } {
     let buf = Vec.filled<u8>(65536u64, 0u8)

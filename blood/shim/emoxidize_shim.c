@@ -175,6 +175,8 @@ extern guint32 gdk_keyval_to_unicode(guint32 keyval);
 extern gpointer gdk_display_get_default(void);
 extern gpointer gdk_display_get_clipboard(gpointer display);
 extern void gdk_clipboard_set_text(gpointer clipboard, const char *text);
+extern void gdk_clipboard_store_async(gpointer clipboard, gint io_priority, gpointer cancellable, GAsyncReadyCallback callback, gpointer user_data);
+extern gboolean gdk_clipboard_store_finish(gpointer clipboard, gpointer result, GError **error);
 extern void gdk_clipboard_read_text_async(gpointer clipboard, gpointer cancellable,
     GAsyncReadyCallback callback, gpointer user_data);
 extern char *gdk_clipboard_read_text_finish(gpointer clipboard, gpointer result, GError **error);
@@ -473,6 +475,23 @@ int32_t blood_emo_clipboard_set(const char *text) {
     gpointer cb = gdk_display_get_clipboard(d);
     if (!cb) return 0;
     gdk_clipboard_set_text(cb, text);
+    return 1;
+}
+
+static void on_clipboard_store(gpointer clipboard, gpointer result, gpointer user_data) {
+    uint32_t slot = (uint32_t)(uintptr_t)user_data;
+    GError *err = NULL;
+    gboolean ok = gdk_clipboard_store_finish(clipboard, result, &err);
+    if (err) g_error_free(err);
+    push_event(EV_SIGNAL, slot, ok ? 1 : 0, 0, NULL, 0);
+}
+
+int32_t blood_emo_clipboard_store(uint32_t slot) {
+    gpointer d = gdk_display_get_default();
+    if (!d) return 0;
+    gpointer cb = gdk_display_get_clipboard(d);
+    if (!cb) return 0;
+    gdk_clipboard_store_async(cb, 0, NULL, on_clipboard_store, (gpointer)(uintptr_t)slot);
     return 1;
 }
 

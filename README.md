@@ -1,12 +1,13 @@
 # Emoxidize
 
-**Emoxidize — MIT, clean-room Rust implementation of the Emojify emoji picker, spec in SPEC.md. App ID `io.github.hakergeniusz.Emoxidize`. Not derived from original source.**
+**Emoxidize — Blood rewrite beta fork of the clean-room Emojify emoji picker, specified in `SPEC.md`. Beta Flatpak app ID `io.github.hakergeniusz.Emoxidize-blood`. The original MIT-licensed Rust implementation and the Blood rewrite live side by side in this repository; the Blood fork is licensed under MITNC-1.0.**
 
-Emoxidize is a single-instance GTK4/libadwaita emoji picker written in Rust. It
-implements the behaviour documented in [SPEC.md](SPEC.md) (§3–§11) under the new
-application identity `io.github.hakergeniusz.Emoxidize`.
+Emoxidize is a single-instance GTK4/libadwaita emoji picker. The original app was
+written in Rust; the beta Blood fork under `blood/` is written in Blood 0.0.26
+using `blood-gtk` and implements the behaviour documented in [SPEC.md](SPEC.md)
+(§3–§11), including the GNOME Shell paste bridge.
 
-![icon](data/icons/hicolor/128x128/apps/io.github.hakergeniusz.Emoxidize.png)
+![icon](blood/data/icons/hicolor/128x128/apps/io.github.hakergeniusz.Emoxidize-blood.png)
 
 ## Features
 
@@ -43,7 +44,7 @@ application identity `io.github.hakergeniusz.Emoxidize`.
   (multi-emoji mode, paste delay 0–1000 ms), Appearance (skin-tone dropdown
   with seven options, columns spinner), System (run in background,
   keyboard-shortcut command with copy-to-clipboard button), footer
-  “Emoxidize v<version> • Rust”.
+  “Emoxidize v<version> • Blood” in the Blood fork (the original Rust build says Rust).
 - **Selection**: without the bridge the emoji is copied to the CLIPBOARD and
   the picker dismisses; in multi-emoji mode selections accumulate in the
   clipboard and the picker dismisses `timeout-ms` after the last selection.
@@ -102,8 +103,25 @@ positional arguments are ignored. Without a display every invocation prints
 
 ## Building and running
 
-Requirements: Rust (cargo), GTK4 ≥ 4.12 and libadwaita ≥ 1.4 development
-packages, `glib-compile-schemas`.
+The Blood beta fork lives in `blood/` and is built with Blood 0.0.26 and Clang
+18+:
+
+```sh
+glib-compile-schemas blood/data/
+cd blood
+blood pkg lock
+blood check
+blood test --release
+blood build --release emoxidize.main -o emoxidize
+GSETTINGS_SCHEMA_DIR=$PWD/data ./emoxidize
+```
+
+Its Flatpak beta manifest is
+`packaging/flatpak/io.github.hakergeniusz.Emoxidize-blood.json` (app ID
+`io.github.hakergeniusz.Emoxidize-blood`, branch `beta`).
+
+The original Rust implementation remains buildable with Rust (cargo), GTK4 ≥
+4.12, libadwaita ≥ 1.4 development packages, and `glib-compile-schemas`:
 
 ```sh
 glib-compile-schemas data/          # produces data/gschemas.compiled
@@ -168,7 +186,16 @@ keywords from Unicode CLDR) is not translated.
 ## Repository layout
 
 ```
-src/main.rs          CLI handling, GTK/adw init, single-instance GApplication
+blood/               Blood 0.0.26 rewrite (beta fork)
+  src/main.blood     direct GTK4/libadwaita UI, single-instance lifecycle, prefs
+  src/logic.blood    pure picker logic: search ranking, tones, geometry
+  src/store.blood    recents persistence
+  src/i18n.blood     built-in en/pl/de/fr/es translations
+  src/emoji_data.blood generated Unicode/CLDR catalog (1,920 emoji)
+  shim/              headerless C23 GTK/GIO/CSS shim
+  data/              Blood fork schema, desktop, metainfo, red icons
+  pkg/               copied helper packages and lockfile
+src/main.rs          original Rust CLI handling, GTK/adw init, single-instance GApplication
 src/window.rs        picker window: grid, search, categories, keyboard,
                      selection pipeline, live settings
 src/prefs.rs         preferences window
@@ -184,4 +211,12 @@ SPEC.md              black-box observation spec (evidence of the clean room)
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+The Blood fork under `blood/` is licensed under **MITNC-1.0 (MIT + NO CLAUDE)**
+— see [LICENSE](LICENSE).
+
+The original Emoxidize code and the `blood-gtk` dependency remain under the MIT
+License. Their copyright and permission notices are preserved in
+[`NOTICE`](NOTICE), [`LICENSES/original-MIT.txt`](LICENSES/original-MIT.txt)
+and [`LICENSES/blood-gtk-MIT.txt`](LICENSES/blood-gtk-MIT.txt). Third-party
+Unicode/CLDR emoji data and GNOME Shell extension sources retain their own
+notices.
