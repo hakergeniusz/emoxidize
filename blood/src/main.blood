@@ -32,6 +32,8 @@ const SLOT_PREFS_SPIN: u32 = 15u32
 const SLOT_PREFS_TONE: u32 = 16u32
 const SLOT_PREFS_COPY: u32 = 17u32
 const SLOT_MULTI_TIMER: u32 = 18u32
+const SLOT_CLIP_STORED: u32 = 19u32
+const SLOT_QUIT_TIMEOUT: u32 = 20u32
 
 const TONE_DROPDOWN_ITEMS: str = "👍\n👍🏻\n👍🏼\n👍🏽\n👍🏾\n👍🏿\n👍🏻👍🏿"
 
@@ -76,6 +78,8 @@ pub struct Picker {
     pub pref_bg_sw: u64 = 0u64
     pub pref_cmd_entry: u64 = 0u64
     pub shortcut_command: str = "/usr/bin/emoxidize"
+    pub pending_quit: bool = false
+    pub quit_timer: u32 = 0u32
 }
 
 priv fn print_stdout(s: str) needs { std.sys.Stdio } {
@@ -269,9 +273,28 @@ priv fn dismiss(mut p: Picker) needs { Emo } {
     if p.run_in_background {
         widget_set_visible(p.win, false)
     } else {
+        p.pending_quit = false
         p.running = false
         app_quit(p.app)
     }
+}
+
+priv fn finish_copy_and_dismiss(mut p: Picker) needs { Emo, gobject.Sys } {
+    if p.run_in_background {
+        dismiss(mut p)
+    } else {
+        p.pending_quit = true
+        let _ = clipboard_store(SLOT_CLIP_STORED)
+        p.quit_timer = gobject.Sys.timeout_once(400u32, SLOT_QUIT_TIMEOUT, 0i64)
+    }
+}
+
+priv fn finish_pending_quit(mut p: Picker) needs { Emo, gobject.Sys } {
+    if p.quit_timer != 0u32 {
+        let _ = gobject.Sys.source_remove(p.quit_timer)
+        p.quit_timer = 0u32
+    }
+    if p.pending_quit { dismiss(mut p) }
 }
 
 priv fn select(mut p: Picker, ch: str) needs { Emo, gobject.Sys, std.sys.Env, std.sys.Fs } {
@@ -297,7 +320,7 @@ priv fn select(mut p: Picker, ch: str) needs { Emo, gobject.Sys, std.sys.Env, st
         dismiss(mut p)
     } else {
         let _ = clipboard_set(ch.clone())
-        dismiss(mut p)
+        finish_copy_and_dismiss(mut p)
     }
 }
 
@@ -310,8 +333,10 @@ priv fn flush_multi(mut p: Picker) needs { Emo, gobject.Sys } {
     }
     if !pasted && !buffer.is_empty() {
         let _ = clipboard_set(buffer)
+        finish_copy_and_dismiss(mut p)
+    } else {
+        dismiss(mut p)
     }
-    dismiss(mut p)
 }
 
 priv fn activate_first(mut p: Picker) needs { Emo, gobject.Sys, std.sys.Env, std.sys.Fs } {
@@ -612,6 +637,8 @@ priv fn process_event(mut p: Picker, ev: gobject.RawEvent, text: str)
             update_prefs_extension(p)
         } else if ev.slot == SLOT_SETTINGS {
             apply_setting(mut p, text)
+        } else if ev.slot == SLOT_CLIP_STORED {
+            finish_pending_quit(mut p)
         }
     } else if ev.kind == gobject.EV_VALUE_CHANGED {
         if ev.slot == SLOT_PREFS_SWITCH {
@@ -641,6 +668,8 @@ priv fn process_event(mut p: Picker, ev: gobject.RawEvent, text: str)
         }
     } else if ev.kind == gobject.EV_TIMEOUT && ev.slot == SLOT_MULTI_TIMER {
         flush_multi(mut p)
+    } else if ev.kind == gobject.EV_TIMEOUT && ev.slot == SLOT_QUIT_TIMEOUT {
+        if p.pending_quit { p.quit_timer = 0u32; finish_pending_quit(mut p) }
     }
 }
 
