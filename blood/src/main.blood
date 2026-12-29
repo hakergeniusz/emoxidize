@@ -22,6 +22,7 @@ pub struct State {
     pub prefs_open: bool = false
     pub bridge_present: bool = false
     pub accumulated: str = ""
+    pub selected: u64 = 0u64
     pub lang: Lang = .English
     pub settings: Option<Settings> = .None
 }
@@ -32,6 +33,8 @@ pub enum Msg {
     ClearQuery
     SelectCategory { cat: u8 }
     Pick { ch: str }
+    Move { delta: i64 }
+    Activate
     FlushAccum
     OpenPrefs
     ClosePrefs
@@ -98,6 +101,8 @@ priv fn refresh_items(mut s: State) {
     } else {
         category_items(s.category, s.tone, s.recents.clone())
     }
+    if s.items.is_empty() { s.selected = 0u64 }
+    else if s.selected >= s.items.len() { s.selected = s.items.len() - 1u64 }
 }
 
 pub fn State.init() -> State needs { Emo, gioextra.Sys, std.sys.Env, std.sys.Fs } {
@@ -160,9 +165,16 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
     }
 
     let title = tr(lang, CATEGORY_NAMES[s.category.to_u64()])
-    v.toolbar_view("picker_tv", "Emoxidize", title) { mut v =>
+    let _ = title
+    v.toolbar_view("picker_tv", "", "") { mut v =>
         v.header_button_start("prefs_btn", "emblem-system-symbolic", tr(lang, "Preferences"), .OpenPrefs)
         v.header_button_end("close_btn", "window-close-symbolic", tr(lang, "Close"), .Close)
+        v.shortcut("left", "Left", .Move { delta: -1i64 })
+        v.shortcut("right", "Right", .Move { delta: 1i64 })
+        v.shortcut("up", "Up", .Move { delta: -clamp_columns(s.columns).to_i64() })
+        v.shortcut("down", "Down", .Move { delta: clamp_columns(s.columns).to_i64() })
+        v.shortcut("activate", "Return", .Activate)
+        v.shortcut("escape", "Escape", .Close)
         v.vbox("picker_body", 6i32) { mut v =>
             v.hbox("search_row", 6i32) { mut v =>
                 v.search_entry("search_entry", "Search emojis...", s.query,
@@ -180,17 +192,18 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
                         description: "Try another name or keyword.",
                     })
                 } else {
-                    v.vbox("grid_inner", 2i32) { mut v =>
+                    v.vbox("grid_inner", 5i32) { mut v =>
                         let cols = clamp_columns(s.columns).to_u64()
                         let idx: u64 = 0u64
                         let row: u64 = 0u64
                         while idx < s.items.len() {
-                            v.hbox("grid_row_${row}", 2i32) { mut v =>
+                            v.hbox("grid_row_${row}", 5i32) { mut v =>
                                 let col: u64 = 0u64
                                 while col < cols && idx < s.items.len() {
                                     let ch = s.items[idx].clone()
                                     v.button("emoji_${idx}", ch.clone(), .Pick { ch: ch.clone() })
                                     v.css("emoji-btn")
+                                    if idx == s.selected { v.css("selected-emoji") }
                                     v.hexpand(true)
                                     idx += 1u64
                                     col += 1u64
@@ -203,11 +216,11 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
                     v.hexpand(true)
                 }
             }
-            v.hbox("category_row", 2i32) { mut v =>
+            v.hbox("category_row", 4i32) { mut v =>
                 let i: u64 = 0u64
                 while i < 10u64 {
                     let cat = i.to_u8()
-                    v.toggle_button("cat_${i}", CATEGORY_GLYPHS[i], s.category == cat && s.query.is_empty(),
+                    v.toggle_button("cat_${i}", CATEGORY_GLYPHS[i], s.category == cat,
                         { _ => .SelectCategory { cat } })
                     v.css("compact")
                     v.hexpand(true)
@@ -251,16 +264,36 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>)
     match move msg {
         .Query { text } => {
             s.query = move text
+            s.selected = 0u64
             refresh_items(mut s)
         }
         .ClearQuery => {
             s.query = ""
+            s.selected = 0u64
             refresh_items(mut s)
         }
         .SelectCategory { cat } => {
             s.category = cat
             s.query = ""
+            s.selected = 0u64
             refresh_items(mut s)
+        }
+        .Move { delta } => {
+            let n = s.items.len().to_i64()
+            if n > 0i64 {
+                let cur = s.selected.to_i64()
+                let next = cur + delta
+                let wrapped = ((next % n) + n) % n
+                s.selected = wrapped.to_u64()
+            }
+        }
+        .Activate => {
+            if s.selected < s.items.len() {
+                let ch = s.items[s.selected].clone()
+                record_recent(mut s, ch.clone())
+                if s.query.is_empty() && s.category == CAT_RECENTS { refresh_items(mut s) }
+                deliver(mut s, ch, mut cmds)
+            }
         }
         .Pick { ch } => {
             record_recent(mut s, ch.clone())
@@ -281,7 +314,12 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>)
                 cmds.quit()
             }
         }
-        .OpenPrefs => s.prefs_open = true
+        .OpenPrefs => {
+            apply_settings(mut s)
+            s.bridge_present = poll_bridge()
+            refresh_items(mut s)
+            s.prefs_open = true
+        }
         .ClosePrefs => s.prefs_open = false
         .SetRunInBackground { value } => {
             s.run_in_background = value
@@ -330,7 +368,7 @@ pub fn main() -> u8 needs { std.sys.Host } fails { gobject.GError } {
             title: "Emoxidize",
             width: 333i32,
             height: 400i32,
-            css: "button.compact { padding: 3px 4px; min-width: 0; min-height: 0; font-size: 14px; } button.emoji-btn { padding: 0; min-width: 48px; min-height: 44px; font-size: 26px; }",
+            css: "button.compact { padding: 4px 3px; min-width: 0; min-height: 0; font-size: 14px; border-radius: 10px; } button.emoji-btn { padding: 0; min-width: 48px; min-height: 44px; font-size: 26px; border-radius: 12px; background: alpha(currentColor, 0.05); border: 1px solid alpha(currentColor, 0.10); } button.selected-emoji { border: 2px solid #3584e4; background: alpha(#3584e4, 0.12); }",
         }
         adw.app.launch_with(cfg, st, draw, on)?
     }
