@@ -1,0 +1,308 @@
+/// Built-in translations, copied verbatim from src/i18n.rs.
+/// English is the source language and the fallback for missing keys.
+///
+/// Language selection: $EMOXIDIZE_LANG > LANGUAGE > LC_ALL > LC_MESSAGES
+/// > LANG. Unrecognized values fall back to English.
+namespace emoxidize
+
+pub const ENV_VAR: str = "EMOXIDIZE_LANG"
+
+@derive(Copy, Eq)
+pub enum Lang {
+    English
+    Polish
+    German
+    French
+    Spanish
+}
+
+pub fn Lang.from_code(code: str) -> Option<Lang> {
+    let lower = std.text.ascii_lower_str(code)
+    if !lower.starts_with("en") && !lower.starts_with("pl") && !lower.starts_with("de")
+        && !lower.starts_with("fr") && !lower.starts_with("es") {
+        return .None
+    }
+    let two = lower[0u64..2u64]
+    match two {
+        "en" => .Some(Lang.English)
+        "pl" => .Some(Lang.Polish)
+        "de" => .Some(Lang.German)
+        "fr" => .Some(Lang.French)
+        "es" => .Some(Lang.Spanish)
+        _ => .None
+    }
+}
+
+/// Parse one locale value (e.g. "pl_PL.UTF-8@euro") into a language.
+/// "C" and "POSIX" are not languages.
+pub fn from_locale(v: str) -> Option<Lang> {
+    let s = v.trim()
+    if s.is_empty() || s == "C" || s == "POSIX" { return .None }
+    let dot = s.split(".")[0u64]
+    let at = dot.split("@")[0u64].trim()
+    Lang.from_code(at)
+}
+
+/// Gettext-style locale resolution. "C"/"POSIX" disables translations and
+/// causes LANGUAGE to be ignored.
+pub fn detect() -> Lang needs { std.sys.Env } {
+    match std.sys.Env.var_non_empty(ENV_VAR) {
+        .Some(v) => return from_locale(v) ?? Lang.English
+        .None => ()
+    }
+    let effective: Option<str> = .None
+    for key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+        match std.sys.Env.var_non_empty(key) {
+            .Some(v) => { effective = .Some(v.trim()); break }
+            .None => ()
+        }
+    }
+    let is_c = match effective {
+        .Some(e) => e == "C" || e == "POSIX"
+        .None => true
+    }
+    if !is_c {
+        match std.sys.Env.var_non_empty("LANGUAGE") {
+            .Some(v) => {
+                for part in v.split(":") {
+                    match from_locale(part) {
+                        .Some(l) => return l
+                        .None => ()
+                    }
+                }
+            }
+            .None => ()
+        }
+    }
+    match effective {
+        .Some(e) => from_locale(e) ?? Lang.English
+        .None => Lang.English
+    }
+}
+
+/// Translate a static UI string; unknown keys pass through unchanged.
+pub fn tr(lang: Lang, key: str) -> str {
+    match lang {
+        Lang.English => key
+        Lang.Polish => pl(key) ?? key
+        Lang.German => de(key) ?? key
+        Lang.French => fr(key) ?? key
+        Lang.Spanish => es(key) ?? key
+    }
+}
+
+/// Substitute `{}` placeholders in order of appearance.
+pub fn fill(template: str, args: Vec<str>) -> str {
+    let out: str = ""
+    let rest: view str = template[..]
+    let i: u64 = 0u64
+    while i < args.len() {
+        match std.text.find_sub_in(rest, 0u64, rest.len(), "{}") {
+            .None => break
+            .Some(at) => {
+                out.push(rest[0u64..at])
+                out.push(args[i])
+                rest = rest[at + 2u64..]
+                i += 1u64
+            }
+        }
+    }
+    out.push(rest)
+    out
+}
+
+priv fn pl(key: str) -> Option<str> {
+    match key {
+        "Recents" => .Some("Ostatnie")
+        "Smileys" => .Some("Buźki")
+        "People" => .Some("Ludzie")
+        "Animals" => .Some("Zwierzęta")
+        "Food" => .Some("Jedzenie")
+        "Travel" => .Some("Podróże")
+        "Activities" => .Some("Aktywności")
+        "Objects" => .Some("Przedmioty")
+        "Symbols" => .Some("Symbole")
+        "Flags" => .Some("Flagi")
+        "Preferences" => .Some("Preferencje")
+        "Search emojis..." => .Some("Szukaj emoji…")
+        "Close" => .Some("Zamknij")
+        "Extension" => .Some("Rozszerzenie")
+        "Paste automatically" => .Some("Wklejaj automatycznie")
+        "Paste the selected emoji directly into the focused window (requires the GNOME Shell extension)" => .Some("Wklej wybrane emoji bezpośrednio do aktywnego okna (wymaga rozszerzenia GNOME Shell)")
+        "GNOME Shell Extension" => .Some("Rozszerzenie GNOME Shell")
+        "Ships with the emoxidize packages; install the extension (see the project README) and run: gnome-extensions enable emoxidize@hakergeniusz" => .Some("Dostarczane z pakietami emoxidize; zainstaluj rozszerzenie (zobacz README projektu) i uruchom: gnome-extensions enable emoxidize@hakergeniusz")
+        "Install guide" => .Some("Poradnik instalacji")
+        "● Not installed" => .Some("● Niezainstalowane")
+        "● Installed" => .Some("● Zainstalowane")
+        "Behavior" => .Some("Zachowanie")
+        "Multi-emoji mode" => .Some("Tryb wielu emoji")
+        "Select multiple emojis consecutively before pasting" => .Some("Wybierz wiele emoji z rzędu przed wklejeniem")
+        "Paste delay (ms)" => .Some("Opóźnienie wklejenia (ms)")
+        "Time to wait after the last emoji selection before pasting" => .Some("Czas oczekiwania po ostatnim wyborze emoji przed wklejeniem")
+        "Appearance" => .Some("Wygląd")
+        "Skin tone" => .Some("Kolor skóry")
+        "Default skin tone used for emojis that support it" => .Some("Domyślny kolor skóry dla emoji, które go obsługują")
+        "Columns" => .Some("Kolumny")
+        "Number of columns in the emoji grid" => .Some("Liczba kolumn w siatce emoji")
+        "System" => .Some("System")
+        "Run in background" => .Some("Uruchamiaj w tle")
+        "Keep the app running after closing for faster startup" => .Some("Pozostaw aplikację działającą po zamknięciu dla szybszego uruchamiania")
+        "Keyboard shortcut" => .Some("Skrót klawiaturowy")
+        "Add this command to your system's keyboard settings to open Emoxidize with a shortcut" => .Some("Dodaj to polecenie do ustawień klawiatury systemu, aby otwierać Emoxidize skrótem")
+        "Copy command" => .Some("Kopiuj polecenie")
+        _ => .None
+    }
+}
+
+priv fn de(key: str) -> Option<str> {
+    match key {
+        "Recents" => .Some("Zuletzt verwendet")
+        "Smileys" => .Some("Smileys")
+        "People" => .Some("Menschen")
+        "Animals" => .Some("Tiere")
+        "Food" => .Some("Essen")
+        "Travel" => .Some("Reisen")
+        "Activities" => .Some("Aktivitäten")
+        "Objects" => .Some("Objekte")
+        "Symbols" => .Some("Symbole")
+        "Flags" => .Some("Flaggen")
+        "Preferences" => .Some("Einstellungen")
+        "Search emojis..." => .Some("Emojis suchen…")
+        "Close" => .Some("Schließen")
+        "Extension" => .Some("Erweiterung")
+        "Paste automatically" => .Some("Automatisch einfügen")
+        "Paste the selected emoji directly into the focused window (requires the GNOME Shell extension)" => .Some("Das ausgewählte Emoji direkt in das fokussierte Fenster einfügen (erfordert die GNOME-Shell-Erweiterung)")
+        "GNOME Shell Extension" => .Some("GNOME-Shell-Erweiterung")
+        "Ships with the emoxidize packages; install the extension (see the project README) and run: gnome-extensions enable emoxidize@hakergeniusz" => .Some("Wird mit den emoxidize-Paketen ausgeliefert; installiere die Erweiterung (siehe Projekt-README) und führe aus: gnome-extensions enable emoxidize@hakergeniusz")
+        "Install guide" => .Some("Installationsanleitung")
+        "● Not installed" => .Some("● Nicht installiert")
+        "● Installed" => .Some("● Installiert")
+        "Behavior" => .Some("Verhalten")
+        "Multi-emoji mode" => .Some("Multi-Emoji-Modus")
+        "Select multiple emojis consecutively before pasting" => .Some("Mehrere Emojis hintereinander auswählen, bevor eingefügt wird")
+        "Paste delay (ms)" => .Some("Einfügeverzögerung (ms)")
+        "Time to wait after the last emoji selection before pasting" => .Some("Wartezeit nach der letzten Emoji-Auswahl vor dem Einfügen")
+        "Appearance" => .Some("Erscheinungsbild")
+        "Skin tone" => .Some("Hautton")
+        "Default skin tone used for emojis that support it" => .Some("Standard-Hautton für Emojis, die dies unterstützen")
+        "Columns" => .Some("Spalten")
+        "Number of columns in the emoji grid" => .Some("Anzahl der Spalten im Emoji-Raster")
+        "System" => .Some("System")
+        "Run in background" => .Some("Im Hintergrund ausführen")
+        "Keep the app running after closing for faster startup" => .Some("App nach dem Schließen laufen lassen, um schneller zu starten")
+        "Keyboard shortcut" => .Some("Tastaturkürzel")
+        "Add this command to your system's keyboard settings to open Emoxidize with a shortcut" => .Some("Füge diesen Befehl in den Tastatureinstellungen deines Systems hinzu, um Emoxidize mit einem Kürzel zu öffnen")
+        "Copy command" => .Some("Befehl kopieren")
+        _ => .None
+    }
+}
+
+priv fn fr(key: str) -> Option<str> {
+    match key {
+        "Recents" => .Some("Récents")
+        "Smileys" => .Some("Smileys")
+        "People" => .Some("Personnes")
+        "Animals" => .Some("Animaux")
+        "Food" => .Some("Nourriture")
+        "Travel" => .Some("Voyages")
+        "Activities" => .Some("Activités")
+        "Objects" => .Some("Objets")
+        "Symbols" => .Some("Symboles")
+        "Flags" => .Some("Drapeaux")
+        "Preferences" => .Some("Préférences")
+        "Search emojis..." => .Some("Rechercher des emojis…")
+        "Close" => .Some("Fermer")
+        "Extension" => .Some("Extension")
+        "Paste automatically" => .Some("Coller automatiquement")
+        "Paste the selected emoji directly into the focused window (requires the GNOME Shell extension)" => .Some("Coller l’emoji sélectionné directement dans la fenêtre active (nécessite l’extension GNOME Shell)")
+        "GNOME Shell Extension" => .Some("Extension GNOME Shell")
+        "Ships with the emoxidize packages; install the extension (see the project README) and run: gnome-extensions enable emoxidize@hakergeniusz" => .Some("Fournie avec les paquets emoxidize ; installez l’extension (voir le README du projet) puis exécutez : gnome-extensions enable emoxidize@hakergeniusz")
+        "Install guide" => .Some("Guide d’installation")
+        "● Not installed" => .Some("● Non installée")
+        "● Installed" => .Some("● Installée")
+        "Behavior" => .Some("Comportement")
+        "Multi-emoji mode" => .Some("Mode multi-emoji")
+        "Select multiple emojis consecutively before pasting" => .Some("Sélectionnez plusieurs emojis consécutivement avant de coller")
+        "Paste delay (ms)" => .Some("Délai de collage (ms)")
+        "Time to wait after the last emoji selection before pasting" => .Some("Temps d’attente après la dernière sélection d’emoji avant le collage")
+        "Appearance" => .Some("Apparence")
+        "Skin tone" => .Some("Teint de peau")
+        "Default skin tone used for emojis that support it" => .Some("Teint de peau par défaut pour les emojis qui le prennent en charge")
+        "Columns" => .Some("Colonnes")
+        "Number of columns in the emoji grid" => .Some("Nombre de colonnes dans la grille d’emojis")
+        "System" => .Some("Système")
+        "Run in background" => .Some("Exécuter en arrière-plan")
+        "Keep the app running after closing for faster startup" => .Some("Garder l’application active après la fermeture pour un lancement plus rapide")
+        "Keyboard shortcut" => .Some("Raccourci clavier")
+        "Add this command to your system's keyboard settings to open Emoxidize with a shortcut" => .Some("Ajoutez cette commande aux paramètres clavier de votre système pour ouvrir Emoxidize avec un raccourci")
+        "Copy command" => .Some("Copier la commande")
+        _ => .None
+    }
+}
+
+priv fn es(key: str) -> Option<str> {
+    match key {
+        "Recents" => .Some("Recientes")
+        "Smileys" => .Some("Caras")
+        "People" => .Some("Personas")
+        "Animals" => .Some("Animales")
+        "Food" => .Some("Comida")
+        "Travel" => .Some("Viajes")
+        "Activities" => .Some("Actividades")
+        "Objects" => .Some("Objetos")
+        "Symbols" => .Some("Símbolos")
+        "Flags" => .Some("Banderas")
+        "Preferences" => .Some("Preferencias")
+        "Search emojis..." => .Some("Buscar emojis…")
+        "Close" => .Some("Cerrar")
+        "Extension" => .Some("Extensión")
+        "Paste automatically" => .Some("Pegar automáticamente")
+        "Paste the selected emoji directly into the focused window (requires the GNOME Shell extension)" => .Some("Pegar el emoji seleccionado directamente en la ventana enfocada (requiere la extensión de GNOME Shell)")
+        "GNOME Shell Extension" => .Some("Extensión GNOME Shell")
+        "Ships with the emoxidize packages; install the extension (see the project README) and run: gnome-extensions enable emoxidize@hakergeniusz" => .Some("Incluida en los paquetes de emoxidize; instala la extensión (consulta el README del proyecto) y ejecuta: gnome-extensions enable emoxidize@hakergeniusz")
+        "Install guide" => .Some("Guía de instalación")
+        "● Not installed" => .Some("● No instalada")
+        "● Installed" => .Some("● Instalada")
+        "Behavior" => .Some("Comportamiento")
+        "Multi-emoji mode" => .Some("Modo multi-emoji")
+        "Select multiple emojis consecutively before pasting" => .Some("Selecciona varios emojis seguidos antes de pegar")
+        "Paste delay (ms)" => .Some("Retraso de pegado (ms)")
+        "Time to wait after the last emoji selection before pasting" => .Some("Tiempo de espera tras la última selección de emoji antes de pegar")
+        "Appearance" => .Some("Apariencia")
+        "Skin tone" => .Some("Tono de piel")
+        "Default skin tone used for emojis that support it" => .Some("Tono de piel predeterminado para los emojis que lo admiten")
+        "Columns" => .Some("Columnas")
+        "Number of columns in the emoji grid" => .Some("Número de columnas en la cuadrícula de emojis")
+        "System" => .Some("Sistema")
+        "Run in background" => .Some("Ejecutar en segundo plano")
+        "Keep the app running after closing for faster startup" => .Some("Mantener la aplicación en ejecución tras cerrarla para un inicio más rápido")
+        "Keyboard shortcut" => .Some("Atajo de teclado")
+        "Add this command to your system's keyboard settings to open Emoxidize with a shortcut" => .Some("Añade este comando a la configuración de teclado de tu sistema para abrir Emoxidize con un atajo")
+        "Copy command" => .Some("Copiar comando")
+        _ => .None
+    }
+}
+
+test "fill substitutes in order" {
+    assert fill("{} items", ["3"]) == "3 items"
+    assert fill("nothing here", ["x"]) == "nothing here"
+    assert fill("{} and {} and {}", ["a", "b"]) == "a and b and {}"
+}
+
+test "locale detection honors overrides and C locale" {
+    let m = std.sys.EnvMap.from([("EMOXIDIZE_LANG", "pl_PL.UTF-8"), ("LANG", "de_DE")]) ?? std.sys.EnvMap.empty()
+    assert provide { std.sys.Env.Fixed(move m) } { detect() } == Lang.Polish
+    let m2 = std.sys.EnvMap.from([("LANGUAGE", "fr:de"), ("LC_ALL", "C")]) ?? std.sys.EnvMap.empty()
+    assert provide { std.sys.Env.Fixed(move m2) } { detect() } == Lang.English
+    let m3 = std.sys.EnvMap.from([("LANGUAGE", "es:de"), ("LANG", "en_US.UTF-8")]) ?? std.sys.EnvMap.empty()
+    assert provide { std.sys.Env.Fixed(move m3) } { detect() } == Lang.Spanish
+}
+
+test "translation tables match source strings" {
+    assert tr(Lang.Polish, "Close") == "Zamknij"
+    assert tr(Lang.German, "Close") == "Schließen"
+    assert tr(Lang.French, "Close") == "Fermer"
+    assert tr(Lang.Spanish, "Close") == "Cerrar"
+    assert tr(Lang.English, "Recents") == "Recents"
+    assert tr(Lang.Polish, "unknown") == "unknown"
+}

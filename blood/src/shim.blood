@@ -1,0 +1,345 @@
+/// Typed Blood surface over the headerless C23 shim `shim/emoxidize_shim.c`.
+namespace emoxidize
+
+pub extern service Emo {
+    fn gtk_init() -> i32 = "blood_emo_gtk_init"
+    fn app_new(app_id: std.ffi.CStr, flags: i32, activate_slot: u32) -> u64 = "blood_emo_app_new"
+    fn app_register(app: u64, service: i32) -> i32 = "blood_emo_app_register"
+    fn app_activate(app: u64) = "blood_emo_app_activate"
+    fn unref(w: u64) = "blood_emo_unref"
+
+    fn settings_new(schema: std.ffi.CStr) -> u64 = "blood_emo_settings_new"
+    fn settings_bool(s: u64, key: std.ffi.CStr) -> i32 = "blood_emo_settings_bool"
+    fn settings_set_bool(s: u64, key: std.ffi.CStr, value: i32) -> i32 = "blood_emo_settings_set_bool"
+    fn settings_int(s: u64, key: std.ffi.CStr) -> i32 = "blood_emo_settings_int"
+    fn settings_set_int(s: u64, key: std.ffi.CStr, value: i32) -> i32 = "blood_emo_settings_set_int"
+    fn settings_tone(s: u64) -> i32 = "blood_emo_settings_tone"
+    fn settings_set_tone(s: u64, value: i32) -> i32 = "blood_emo_settings_set_tone"
+    fn settings_strv(s: u64, key: std.ffi.CStr, mut out: [u8]) -> i64 = "blood_emo_settings_strv"
+    fn settings_set_strv(s: u64, key: std.ffi.CStr, data: [u8]) -> i32 = "blood_emo_settings_set_strv"
+    fn settings_connect(s: u64, key: std.ffi.CStr, slot: u32) -> u64 = "blood_emo_settings_connect"
+
+    fn bridge_init(slot: u32) = "blood_emo_bridge_init"
+    fn bridge_paste(text: std.ffi.CStr) -> i32 = "blood_emo_bridge_paste"
+    fn clipboard_set(text: std.ffi.CStr) -> i32 = "blood_emo_clipboard_set"
+    fn clipboard_get(mut out: [u8]) -> i64 = "blood_emo_clipboard_get"
+
+    fn widget_set_visible(w: u64, vis: i32) = "blood_emo_widget_set_visible"
+    fn widget_get_visible(w: u64) -> i32 = "blood_emo_widget_get_visible"
+    fn widget_set_sensitive(w: u64, sens: i32) = "blood_emo_widget_set_sensitive"
+    fn widget_add_css_class(w: u64, cls: std.ffi.CStr) = "blood_emo_widget_add_css_class"
+    fn widget_remove_css_class(w: u64, cls: std.ffi.CStr) = "blood_emo_widget_remove_css_class"
+    fn widget_set_margins(w: u64, top: i32, bottom: i32, start: i32, end: i32) = "blood_emo_widget_set_margins"
+    fn widget_set_align(w: u64, halign: i32, valign: i32) = "blood_emo_widget_set_align"
+    fn widget_set_expand(w: u64, hexpand: i32, vexpand: i32) = "blood_emo_widget_set_expand"
+    fn widget_set_size_request(w: u64, width: i32, height: i32) = "blood_emo_widget_set_size_request"
+    fn widget_set_tooltip(w: u64, text: std.ffi.CStr) = "blood_emo_widget_set_tooltip"
+    fn widget_set_focusable(w: u64, focusable: i32) = "blood_emo_widget_set_focusable"
+    fn widget_grab_focus(w: u64) -> i32 = "blood_emo_widget_grab_focus"
+    fn widget_has_focus(w: u64) -> i32 = "blood_emo_widget_has_focus"
+
+    fn label_new(text: std.ffi.CStr) -> u64 = "blood_emo_label_new"
+    fn label_set_text(lbl: u64, text: std.ffi.CStr) = "blood_emo_label_set_text"
+    fn label_set_xalign(lbl: u64, xalign: f32) = "blood_emo_label_set_xalign"
+    fn label_set_max_width_chars(lbl: u64, n: i32) = "blood_emo_label_set_max_width_chars"
+    fn label_set_ellipsize(lbl: u64, mode: i32) = "blood_emo_label_set_ellipsize"
+
+    fn window_new(app: u64, title: std.ffi.CStr, w: i32, h: i32, close_slot: u32) -> u64 = "blood_emo_window_new"
+    fn window_set_default_size(win: u64, w: i32, h: i32) = "blood_emo_window_set_default_size"
+    fn window_present(win: u64) = "blood_emo_window_present"
+    fn window_close(win: u64) = "blood_emo_window_close"
+    fn window_set_child(win: u64, child: u64) = "blood_emo_window_set_child"
+    fn window_set_titlebar(win: u64, bar: u64) = "blood_emo_window_set_titlebar"
+    fn window_connect_key(win: u64, slot: u32) = "blood_emo_window_connect_key"
+
+    fn header_bar_new() -> u64 = "blood_emo_header_bar_new"
+    fn header_bar_pack_start(bar: u64, child: u64) = "blood_emo_header_bar_pack_start"
+    fn header_bar_pack_end(bar: u64, child: u64) = "blood_emo_header_bar_pack_end"
+    fn header_bar_set_title_widget(bar: u64, child: u64) = "blood_emo_header_bar_set_title_widget"
+
+    fn box_new(vertical: i32, spacing: i32) -> u64 = "blood_emo_box_new"
+    fn box_append(b: u64, child: u64) = "blood_emo_box_append"
+    fn box_set_homogeneous(b: u64, homo: i32) = "blood_emo_box_set_homogeneous"
+    fn button_new(label: std.ffi.CStr, icon: std.ffi.CStr, slot: u32, data: i32) -> u64 = "blood_emo_button_new"
+    fn button_set_child(btn: u64, child: u64) = "blood_emo_button_set_child"
+    fn separator_new() -> u64 = "blood_emo_separator_new"
+    fn scrolled_new() -> u64 = "blood_emo_scrolled_new"
+    fn scrolled_set_child(sw: u64, child: u64) = "blood_emo_scrolled_set_child"
+    fn scrolled_set_policy(sw: u64, hp: i32, vp: i32) = "blood_emo_scrolled_set_policy"
+
+    fn search_entry_new(placeholder: std.ffi.CStr, changed_slot: u32,
+                        activate_slot: u32, key_slot: u32) -> u64 = "blood_emo_search_entry_new"
+    fn search_entry_set_text(ed: u64, text: std.ffi.CStr) = "blood_emo_search_entry_set_text"
+    fn entry_insert_char(ed: u64, ch: std.ffi.CStr) = "blood_emo_entry_insert_char"
+    fn entry_new(text: std.ffi.CStr, editable: i32) -> u64 = "blood_emo_entry_new"
+    fn entry_set_width_chars(ed: u64, n: i32) = "blood_emo_entry_set_width_chars"
+
+    fn flow_new() -> u64 = "blood_emo_flow_new"
+    fn flow_set_columns(flow: u64, columns: i32) = "blood_emo_flow_set_columns"
+    fn flow_append(flow: u64, child: u64) = "blood_emo_flow_append"
+    fn flow_remove(flow: u64, child: u64) = "blood_emo_flow_remove"
+    fn flow_focused_index(flow: u64) -> i64 = "blood_emo_flow_focused_index"
+    fn flow_focus_index(flow: u64, index: i64) -> i32 = "blood_emo_flow_focus_index"
+
+    fn adw_window_new(parent: u64, w: i32, h: i32, key_slot: u32) -> u64 = "blood_emo_adw_window_new"
+    fn prefs_connect_key(win: u64, slot: u32) = "blood_emo_prefs_connect_key"
+    fn prefs_group_new() -> u64 = "blood_emo_prefs_group_new"
+    fn prefs_group_add(group: u64, row: u64) = "blood_emo_prefs_group_add"
+    fn action_row_new(title: std.ffi.CStr, subtitle: std.ffi.CStr) -> u64 = "blood_emo_action_row_new"
+    fn action_row_add_suffix(row: u64, child: u64) = "blood_emo_action_row_add_suffix"
+    fn switch_row_new(title: std.ffi.CStr, subtitle: std.ffi.CStr, active: i32,
+                      sensitive: i32, slot: u32, id: i32) -> u64 = "blood_emo_switch_row_new"
+    fn switch_row_get_active(row: u64) -> i32 = "blood_emo_switch_row_get_active"
+    fn switch_row_set_active(row: u64, active: i32) = "blood_emo_switch_row_set_active"
+    fn spin_new(min: f64, max: f64, step: f64, value: f64, slot: u32, id: i32) -> u64 = "blood_emo_spin_new"
+    fn spin_get_value(spin: u64) -> f64 = "blood_emo_spin_get_value"
+    fn spin_set_value(spin: u64, value: f64) = "blood_emo_spin_set_value"
+    fn dropdown_new(items: [u8], selected: u32, slot: u32) -> u64 = "blood_emo_dropdown_new"
+    fn dropdown_get_selected(dd: u64) -> u32 = "blood_emo_dropdown_get_selected"
+    fn dropdown_set_selected(dd: u64, pos: u32) = "blood_emo_dropdown_set_selected"
+    fn link_button_new(uri: std.ffi.CStr, label: std.ffi.CStr) -> u64 = "blood_emo_link_button_new"
+    fn css_apply(css: std.ffi.CStr) -> i32 = "blood_emo_css_apply"
+}
+
+priv fn to_cstr(s: str) -> std.ffi.CStr needs { std.mem.Arena } {
+    try { std.ffi.CStr.from_str(s)? } catch { std.Malformed { at } => { let _ = at; c"" } }
+}
+
+priv fn empty_cstr() -> std.ffi.CStr { c"" }
+
+/// Settings handle: raw GSettings pointer owned by the caller.
+@repr(transparent) @derive(Copy, Eq)
+pub struct Settings {
+    priv raw: u64
+}
+
+pub fn Settings.open(schema: str) -> Option<Settings> needs { Emo } {
+    let raw = provide { std.mem.Arena } { Emo.settings_new(to_cstr(schema)) }
+    if raw == 0u64 { .None } else { .Some(Settings { raw }) }
+}
+
+pub fn Settings.close(s: Settings) needs { Emo } { Emo.unref(s.raw) }
+pub fn Settings.boolean(s: Settings, key: str) -> bool needs { Emo } {
+    provide { std.mem.Arena } { Emo.settings_bool(s.raw, to_cstr(key)) != 0i32 }
+}
+pub fn Settings.set_boolean(s: Settings, key: str, value: bool) -> bool needs { Emo } {
+    provide { std.mem.Arena } {
+        Emo.settings_set_bool(s.raw, to_cstr(key), if value { 1i32 } else { 0i32 }) != 0i32
+    }
+}
+pub fn Settings.integer(s: Settings, key: str) -> i32 needs { Emo } {
+    provide { std.mem.Arena } { Emo.settings_int(s.raw, to_cstr(key)) }
+}
+pub fn Settings.set_integer(s: Settings, key: str, value: i32) -> bool needs { Emo } {
+    provide { std.mem.Arena } { Emo.settings_set_int(s.raw, to_cstr(key), value) != 0i32 }
+}
+pub fn Settings.tone(s: Settings) -> i32 needs { Emo } { Emo.settings_tone(s.raw) }
+pub fn Settings.set_tone(s: Settings, value: i32) -> bool needs { Emo } {
+    Emo.settings_set_tone(s.raw, value) != 0i32
+}
+pub fn Settings.strings(s: Settings, key: str) -> Vec<str> needs { Emo } {
+    let buf = Vec.filled<u8>(32768u64, 0u8)
+    let n = provide { std.mem.Arena } { Emo.settings_strv(s.raw, to_cstr(key), mut buf) }
+    let out = Vec.new<str>()
+    if n <= 0i64 { return out }
+    let len = n.to_u64()
+    let text = try { std.text.from_utf8_slice(buf[0u64..len])? } catch { std.Malformed { .. } => "" }
+    if text.is_empty() { return out }
+    for line in text.split("\n") {
+        out.push(line.clone())
+    }
+    out
+}
+pub fn Settings.set_strings(s: Settings, key: str, items: Vec<str>) -> bool needs { Emo } {
+    let joined: str = ""
+    let i: u64 = 0u64
+    while i < items.len() {
+        if i > 0u64 { joined.push("\n") }
+        joined.push(items[i])
+        i += 1u64
+    }
+    provide { std.mem.Arena } {
+        Emo.settings_set_strv(s.raw, to_cstr(key), joined) != 0i32
+    }
+}
+pub fn Settings.connect_changed(s: Settings, key: str, slot: u32) -> u64 needs { Emo } {
+    provide { std.mem.Arena } { Emo.settings_connect(s.raw, to_cstr(key), slot) }
+}
+
+pub fn gtk_init() -> bool needs { Emo } { Emo.gtk_init() != 0i32 }
+pub fn app_new(app_id: str, flags: i32, activate_slot: u32) -> u64 needs { Emo } {
+    provide { std.mem.Arena } { Emo.app_new(to_cstr(app_id), flags, activate_slot) }
+}
+pub fn app_register(app: u64, service: bool) -> i32 needs { Emo } {
+    Emo.app_register(app, if service { 1i32 } else { 0i32 })
+}
+pub fn app_activate(app: u64) needs { Emo } { Emo.app_activate(app) }
+pub fn unref(w: u64) needs { Emo } { Emo.unref(w) }
+
+pub fn bridge_init(slot: u32) needs { Emo } { Emo.bridge_init(slot) }
+pub fn bridge_paste(text: str) -> bool needs { Emo } {
+    provide { std.mem.Arena } { Emo.bridge_paste(to_cstr(text)) != 0i32 }
+}
+pub fn clipboard_set(text: str) -> bool needs { Emo } {
+    provide { std.mem.Arena } { Emo.clipboard_set(to_cstr(text)) != 0i32 }
+}
+pub fn clipboard_get() -> str needs { Emo } {
+    let buf = Vec.filled<u8>(65536u64, 0u8)
+    let n = Emo.clipboard_get(mut buf)
+    if n <= 0i64 { return "" }
+    let len = n.to_u64()
+    try { std.text.from_utf8_slice(buf[0u64..len])? } catch { std.Malformed { .. } => "" }
+}
+
+pub fn widget_set_visible(w: u64, vis: bool) needs { Emo } {
+    Emo.widget_set_visible(w, if vis { 1i32 } else { 0i32 })
+}
+pub fn widget_get_visible(w: u64) -> bool needs { Emo } { Emo.widget_get_visible(w) != 0i32 }
+pub fn widget_set_sensitive(w: u64, sens: bool) needs { Emo } {
+    Emo.widget_set_sensitive(w, if sens { 1i32 } else { 0i32 })
+}
+pub fn widget_add_css_class(w: u64, cls: str) needs { Emo } {
+    provide { std.mem.Arena } { Emo.widget_add_css_class(w, to_cstr(cls)) }
+}
+pub fn widget_remove_css_class(w: u64, cls: str) needs { Emo } {
+    provide { std.mem.Arena } { Emo.widget_remove_css_class(w, to_cstr(cls)) }
+}
+pub fn widget_set_margins(w: u64, top: i32, bottom: i32, start: i32, end: i32) needs { Emo } {
+    Emo.widget_set_margins(w, top, bottom, start, end)
+}
+pub fn widget_set_align(w: u64, halign: i32, valign: i32) needs { Emo } {
+    Emo.widget_set_align(w, halign, valign)
+}
+pub fn widget_set_expand(w: u64, hexpand: bool, vexpand: bool) needs { Emo } {
+    Emo.widget_set_expand(w, if hexpand { 1i32 } else { 0i32 }, if vexpand { 1i32 } else { 0i32 })
+}
+pub fn widget_set_size_request(w: u64, width: i32, height: i32) needs { Emo } {
+    Emo.widget_set_size_request(w, width, height)
+}
+pub fn widget_set_tooltip(w: u64, text: str) needs { Emo } {
+    provide { std.mem.Arena } { Emo.widget_set_tooltip(w, to_cstr(text)) }
+}
+pub fn widget_set_focusable(w: u64, focusable: bool) needs { Emo } {
+    Emo.widget_set_focusable(w, if focusable { 1i32 } else { 0i32 })
+}
+pub fn widget_grab_focus(w: u64) -> bool needs { Emo } { Emo.widget_grab_focus(w) != 0i32 }
+pub fn widget_has_focus(w: u64) -> bool needs { Emo } { Emo.widget_has_focus(w) != 0i32 }
+
+pub fn label_new(text: str) -> u64 needs { Emo } {
+    provide { std.mem.Arena } { Emo.label_new(to_cstr(text)) }
+}
+pub fn label_set_text(lbl: u64, text: str) needs { Emo } {
+    provide { std.mem.Arena } { Emo.label_set_text(lbl, to_cstr(text)) }
+}
+pub fn label_set_xalign(lbl: u64, xalign: f32) needs { Emo } { Emo.label_set_xalign(lbl, xalign) }
+pub fn label_set_max_width_chars(lbl: u64, n: i32) needs { Emo } { Emo.label_set_max_width_chars(lbl, n) }
+pub fn label_set_ellipsize(lbl: u64, mode: i32) needs { Emo } { Emo.label_set_ellipsize(lbl, mode) }
+
+pub fn window_new(app: u64, title: str, w: i32, h: i32, close_slot: u32) -> u64 needs { Emo } {
+    provide { std.mem.Arena } { Emo.window_new(app, to_cstr(title), w, h, close_slot) }
+}
+pub fn window_set_default_size(win: u64, w: i32, h: i32) needs { Emo } {
+    Emo.window_set_default_size(win, w, h)
+}
+pub fn window_present(win: u64) needs { Emo } { Emo.window_present(win) }
+pub fn window_close(win: u64) needs { Emo } { Emo.window_close(win) }
+pub fn window_set_child(win: u64, child: u64) needs { Emo } { Emo.window_set_child(win, child) }
+pub fn window_set_titlebar(win: u64, bar: u64) needs { Emo } { Emo.window_set_titlebar(win, bar) }
+pub fn window_connect_key(win: u64, slot: u32) needs { Emo } { Emo.window_connect_key(win, slot) }
+
+pub fn header_bar_new() -> u64 needs { Emo } { Emo.header_bar_new() }
+pub fn header_bar_pack_start(bar: u64, child: u64) needs { Emo } { Emo.header_bar_pack_start(bar, child) }
+pub fn header_bar_pack_end(bar: u64, child: u64) needs { Emo } { Emo.header_bar_pack_end(bar, child) }
+pub fn header_bar_set_title_widget(bar: u64, child: u64) needs { Emo } {
+    Emo.header_bar_set_title_widget(bar, child)
+}
+
+pub fn box_new(vertical: bool, spacing: i32) -> u64 needs { Emo } {
+    Emo.box_new(if vertical { 1i32 } else { 0i32 }, spacing)
+}
+pub fn box_append(b: u64, child: u64) needs { Emo } { Emo.box_append(b, child) }
+pub fn box_set_homogeneous(b: u64, homo: bool) needs { Emo } {
+    Emo.box_set_homogeneous(b, if homo { 1i32 } else { 0i32 })
+}
+pub fn button_new(label: str, icon: str, slot: u32, data: i32) -> u64 needs { Emo } {
+    provide { std.mem.Arena } {
+        let l = if label.is_empty() { empty_cstr() } else { to_cstr(label) }
+        let ic = if icon.is_empty() { empty_cstr() } else { to_cstr(icon) }
+        Emo.button_new(l, ic, slot, data)
+    }
+}
+pub fn button_set_child(btn: u64, child: u64) needs { Emo } { Emo.button_set_child(btn, child) }
+pub fn separator_new() -> u64 needs { Emo } { Emo.separator_new() }
+pub fn scrolled_new() -> u64 needs { Emo } { Emo.scrolled_new() }
+pub fn scrolled_set_child(sw: u64, child: u64) needs { Emo } { Emo.scrolled_set_child(sw, child) }
+pub fn scrolled_set_policy(sw: u64, hp: i32, vp: i32) needs { Emo } { Emo.scrolled_set_policy(sw, hp, vp) }
+
+pub fn search_entry_new(placeholder: str, changed_slot: u32,
+                        activate_slot: u32, key_slot: u32) -> u64 needs { Emo } {
+    provide { std.mem.Arena } {
+        Emo.search_entry_new(to_cstr(placeholder), changed_slot, activate_slot, key_slot)
+    }
+}
+pub fn search_entry_set_text(ed: u64, text: str) needs { Emo } {
+    provide { std.mem.Arena } { Emo.search_entry_set_text(ed, to_cstr(text)) }
+}
+pub fn entry_insert_char(ed: u64, ch: str) needs { Emo } {
+    provide { std.mem.Arena } { Emo.entry_insert_char(ed, to_cstr(ch)) }
+}
+pub fn entry_new(text: str, editable: bool) -> u64 needs { Emo } {
+    provide { std.mem.Arena } {
+        Emo.entry_new(to_cstr(text), if editable { 1i32 } else { 0i32 })
+    }
+}
+pub fn entry_set_width_chars(ed: u64, n: i32) needs { Emo } { Emo.entry_set_width_chars(ed, n) }
+
+pub fn flow_new() -> u64 needs { Emo } { Emo.flow_new() }
+pub fn flow_set_columns(flow: u64, columns: i32) needs { Emo } { Emo.flow_set_columns(flow, columns) }
+pub fn flow_append(flow: u64, child: u64) needs { Emo } { Emo.flow_append(flow, child) }
+pub fn flow_remove(flow: u64, child: u64) needs { Emo } { Emo.flow_remove(flow, child) }
+pub fn flow_focused_index(flow: u64) -> i64 needs { Emo } { Emo.flow_focused_index(flow) }
+pub fn flow_focus_index(flow: u64, index: i64) -> bool needs { Emo } {
+    Emo.flow_focus_index(flow, index) != 0i32
+}
+
+pub fn adw_window_new(parent: u64, w: i32, h: i32, key_slot: u32) -> u64 needs { Emo } {
+    Emo.adw_window_new(parent, w, h, key_slot)
+}
+pub fn prefs_connect_key(win: u64, slot: u32) needs { Emo } { Emo.prefs_connect_key(win, slot) }
+pub fn prefs_group_new() -> u64 needs { Emo } { Emo.prefs_group_new() }
+pub fn prefs_group_add(group: u64, row: u64) needs { Emo } { Emo.prefs_group_add(group, row) }
+pub fn action_row_new(title: str, subtitle: str) -> u64 needs { Emo } {
+    provide { std.mem.Arena } {
+        let sub = if subtitle.is_empty() { empty_cstr() } else { to_cstr(subtitle) }
+        Emo.action_row_new(to_cstr(title), sub)
+    }
+}
+pub fn action_row_add_suffix(row: u64, child: u64) needs { Emo } { Emo.action_row_add_suffix(row, child) }
+pub fn switch_row_new(title: str, subtitle: str, active: bool, sensitive: bool,
+                      slot: u32, id: i32) -> u64 needs { Emo } {
+    provide { std.mem.Arena } {
+        let sub = if subtitle.is_empty() { empty_cstr() } else { to_cstr(subtitle) }
+        Emo.switch_row_new(to_cstr(title), sub,
+            if active { 1i32 } else { 0i32 }, if sensitive { 1i32 } else { 0i32 }, slot, id)
+    }
+}
+pub fn switch_row_get_active(row: u64) -> bool needs { Emo } { Emo.switch_row_get_active(row) != 0i32 }
+pub fn switch_row_set_active(row: u64, active: bool) needs { Emo } {
+    Emo.switch_row_set_active(row, if active { 1i32 } else { 0i32 })
+}
+pub fn spin_new(min: f64, max: f64, step: f64, value: f64, slot: u32, id: i32) -> u64 needs { Emo } {
+    Emo.spin_new(min, max, step, value, slot, id)
+}
+pub fn spin_get_value(spin: u64) -> f64 needs { Emo } { Emo.spin_get_value(spin) }
+pub fn spin_set_value(spin: u64, value: f64) needs { Emo } { Emo.spin_set_value(spin, value) }
+pub fn dropdown_new(items: str, selected: u32, slot: u32) -> u64 needs { Emo } {
+    Emo.dropdown_new(items, selected, slot)
+}
+pub fn dropdown_get_selected(dd: u64) -> u32 needs { Emo } { Emo.dropdown_get_selected(dd) }
+pub fn dropdown_set_selected(dd: u64, pos: u32) needs { Emo } { Emo.dropdown_set_selected(dd, pos) }
+pub fn link_button_new(uri: str, label: str) -> u64 needs { Emo } {
+    provide { std.mem.Arena } { Emo.link_button_new(to_cstr(uri), to_cstr(label)) }
+}
+pub fn css_apply(css: str) -> bool needs { Emo } {
+    provide { std.mem.Arena } { Emo.css_apply(to_cstr(css)) != 0i32 }
+}

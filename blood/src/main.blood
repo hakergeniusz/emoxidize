@@ -1,0 +1,347 @@
+/// Emoxidize Blood application: GTK4/Libadwaita picker driven by adw.app (Elm/TEA).
+/// Pure picker logic lives in logic.blood, store.blood, i18n.blood and generated emoji_data.blood.
+namespace emoxidize
+
+const SCHEMA_ID: str = "io.github.hakergeniusz.Emoxidize"
+const BLOOD_APP_ID: str = "io.github.hakergeniusz.Emoxidize-blood"
+const TONE_ITEMS: [str; 7] = [
+    "Default", "Light", "Medium-Light", "Medium", "Medium-Dark", "Dark", "All"
+]
+
+pub struct State {
+    pub query: str = ""
+    pub category: u8 = 1u8
+    pub items: Vec<str> = []
+    pub recents: Vec<str> = []
+    pub tone: i32 = 0i32
+    pub columns: i32 = 5i32
+    pub multi_emoji: bool = false
+    pub timeout_ms: i32 = 0i32
+    pub paste_on_select: bool = false
+    pub run_in_background: bool = false
+    pub prefs_open: bool = false
+    pub bridge_present: bool = false
+    pub accumulated: str = ""
+    pub lang: Lang = .English
+    pub settings: Option<Settings> = .None
+}
+
+@derive(Eq, Show)
+pub enum Msg {
+    Query { text: str }
+    ClearQuery
+    SelectCategory { cat: u8 }
+    Pick { ch: str }
+    FlushAccum
+    OpenPrefs
+    ClosePrefs
+    SetRunInBackground { value: bool }
+    SetPasteOnSelect { value: bool }
+    SetMulti { value: bool }
+    SetColumns { value: f64 }
+    SetTimeout { value: f64 }
+    SetTone { index: u32 }
+    Poll
+    Close
+    Noop
+}
+
+priv fn get_bool(s: State, key: str) -> bool needs { Emo } {
+    match s.settings {
+        .Some(st) => Settings.boolean(st, key)
+        .None => false
+    }
+}
+
+priv fn persist_bool(s: State, key: str, value: bool) needs { Emo } {
+    match s.settings {
+        .Some(st) => { let _ = Settings.set_boolean(st, key, value) }
+        .None => ()
+    }
+}
+
+priv fn persist_int(s: State, key: str, value: i32) needs { Emo } {
+    match s.settings {
+        .Some(st) => { let _ = Settings.set_integer(st, key, value) }
+        .None => ()
+    }
+}
+
+priv fn persist_tone(s: State, value: i32) needs { Emo } {
+    match s.settings {
+        .Some(st) => { let _ = Settings.set_tone(st, value) }
+        .None => ()
+    }
+}
+
+priv fn apply_settings(mut s: State) needs { Emo } {
+    match s.settings {
+        .Some(st) => {
+            s.columns = clamp_columns(Settings.integer(st, "columns"))
+            s.tone = Settings.tone(st)
+            s.timeout_ms = Settings.integer(st, "timeout-ms")
+        }
+        .None => ()
+    }
+    s.multi_emoji = get_bool(s, "multi-emoji")
+    s.paste_on_select = get_bool(s, "paste-on-select")
+    s.run_in_background = get_bool(s, "run-in-background")
+}
+
+priv fn poll_bridge() -> bool needs { gioextra.Sys } {
+    gioextra.dbus_name_has_owner(BUS_NAME)
+}
+
+priv fn refresh_items(mut s: State) {
+    s.items = if !s.query.is_empty() {
+        search_items(s.query, s.tone)
+    } else {
+        category_items(s.category, s.tone, s.recents.clone())
+    }
+}
+
+pub fn State.init() -> State needs { Emo, gioextra.Sys, std.sys.Env, std.sys.Fs } {
+    let st = State {}
+    st.lang = detect()
+    let rec = Recents.open()
+    st.recents = rec.list.clone()
+    st.settings = Settings.open(SCHEMA_ID)
+    apply_settings(mut st)
+    st.category = if st.recents.is_empty() { 1u8 } else { 0u8 }
+    st.bridge_present = poll_bridge()
+    refresh_items(mut st)
+    st
+}
+
+pub fn draw(s: State, mut v: adw.app.View<Msg>) {
+    let lang = s.lang
+    if s.prefs_open {
+        v.toolbar_view("prefs_tv", tr(lang, "Preferences"), "Emoxidize") { mut v =>
+            v.header_button_start("back_btn", "go-previous-symbolic", tr(lang, "Close"), .ClosePrefs)
+            v.prefs { mut v =>
+                v.section("Extension", "") { mut v =>
+                    v.info_row("ext_info", adw.app.InfoOptions {
+                        title: tr(lang, "GNOME Shell Extension"),
+                        subtitle: if s.bridge_present { "Installed" } else { "Not installed" },
+                        value: "",
+                    })
+                }
+                v.section(tr(lang, "Behavior"), "") { mut v =>
+                    v.switch_row("paste_sw", tr(lang, "Paste automatically"),
+                        "Requires the GNOME Shell extension; insensitive while the extension is absent.",
+                        s.paste_on_select, { value => .SetPasteOnSelect { value } })
+                    v.switch_row("multi_sw", "Multi-emoji mode",
+                        tr(lang, "Select multiple emojis consecutively before pasting"),
+                        s.multi_emoji, { value => .SetMulti { value } })
+                    v.spin_row("timeout_spin", "Paste delay",
+                        tr(lang, "Time to wait after the last emoji selection before pasting"),
+                        s.timeout_ms.to_f64(), adw.app.Range { min: 0.0f64, max: 1000.0f64, step: 50.0f64 },
+                        { value => .SetTimeout { value } })
+                }
+                v.section(tr(lang, "Appearance"), "") { mut v =>
+                    v.combo_row("tone_combo", tr(lang, "Skin tone"),
+                        tr(lang, "Default skin tone used for emojis that support it"),
+                        TONE_ITEMS[..], s.tone.to_u32(),
+                        { index => .SetTone { index } })
+                    v.spin_row("columns_spin", tr(lang, "Columns"),
+                        tr(lang, "Number of columns in the emoji grid"),
+                        s.columns.to_f64(), adw.app.Range { min: 5.0f64, max: 15.0f64, step: 1.0f64 },
+                        { value => .SetColumns { value } })
+                }
+                v.section(tr(lang, "System"), "") { mut v =>
+                    v.switch_row("bg_sw", tr(lang, "Run in background"),
+                        tr(lang, "Keep the app running after closing for faster startup"),
+                        s.run_in_background, { value => .SetRunInBackground { value } })
+                }
+                v.caption("Emoxidize 1.0.0 • Blood")
+            }
+        }
+        return
+    }
+
+    let title = tr(lang, CATEGORY_NAMES[s.category.to_u64()])
+    v.toolbar_view("picker_tv", "Emoxidize", title) { mut v =>
+        v.header_button_start("prefs_btn", "emblem-system-symbolic", tr(lang, "Preferences"), .OpenPrefs)
+        v.header_button_end("close_btn", "window-close-symbolic", tr(lang, "Close"), .Close)
+        v.vbox("picker_body", 6i32) { mut v =>
+            v.hbox("search_row", 6i32) { mut v =>
+                v.search_entry("search_entry", "Search emojis...", s.query,
+                    { text => .Query { text: text.clone() } })
+                if !s.query.is_empty() {
+                    v.pill("Clear", .ClearQuery)
+                }
+            }
+            v.hbox("category_row", 2i32) { mut v =>
+                let i: u64 = 0u64
+                while i < 10u64 {
+                    let cat = i.to_u8()
+                    v.toggle_button("cat_${i}", CATEGORY_GLYPHS[i], s.category == cat && s.query.is_empty(),
+                        { _ => .SelectCategory { cat } })
+                    i += 1u64
+                }
+            }
+            v.divider()
+            v.scroll("grid_scroll") { mut v =>
+                if s.items.is_empty() {
+                    v.status(adw.app.StatusOptions {
+                        icon: "edit-find-symbolic",
+                        title: "No emojis found",
+                        description: "Try another name or keyword.",
+                    })
+                } else {
+                    let cols = clamp_columns(s.columns).to_u64()
+                    let idx: u64 = 0u64
+                    let row: u64 = 0u64
+                    while idx < s.items.len() {
+                        v.hbox("grid_row_${row}", 2i32) { mut v =>
+                            let col: u64 = 0u64
+                            while col < cols && idx < s.items.len() {
+                                let ch = s.items[idx].clone()
+                                v.button("emoji_${idx}", ch.clone(), .Pick { ch: ch.clone() })
+                                v.css("flat")
+                                v.size_request(40i32, 40i32)
+                                idx += 1u64
+                                col += 1u64
+                            }
+                        }
+                        v.hexpand(true)
+                        row += 1u64
+                    }
+                }
+            }
+            v.expand(.Both)
+        }
+        v.margin_all(8i32)
+    }
+}
+
+priv fn record_recent(mut s: State, ch: str) needs { Emo, std.sys.Env, std.sys.Fs } {
+    let rec = Recents.open()
+    let updated = rec.touch(ch)
+    s.recents = updated.list.clone()
+    if s.settings is .Some(st) {
+        let _ = Settings.set_strings(st, "recents", s.recents.clone())
+    }
+}
+
+priv fn deliver(mut s: State, ch: str, mut cmds: adw.app.Cmds<Msg>) needs { Emo } {
+    if s.bridge_present && s.paste_on_select {
+        if bridge_paste(ch.clone()) { return }
+    }
+    if s.multi_emoji {
+        s.accumulated.push(ch.clone())
+        let _ = clipboard_set(s.accumulated.clone())
+        if s.timeout_ms > 0i32 {
+            cmds.after(s.timeout_ms.to_u32(), .FlushAccum)
+        } else {
+            cmds.send(.FlushAccum)
+        }
+        return
+    }
+    let _ = clipboard_set(ch.clone())
+    cmds.quit()
+}
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: adw.app.Cmds<Msg>)
+    needs { Emo, gioextra.Sys, std.sys.Env, std.sys.Fs } {
+    match move msg {
+        .Query { text } => {
+            s.query = move text
+            refresh_items(mut s)
+        }
+        .ClearQuery => {
+            s.query = ""
+            refresh_items(mut s)
+        }
+        .SelectCategory { cat } => {
+            s.category = cat
+            s.query = ""
+            refresh_items(mut s)
+        }
+        .Pick { ch } => {
+            record_recent(mut s, ch.clone())
+            if s.query.is_empty() && s.category == CAT_RECENTS {
+                refresh_items(mut s)
+            }
+            deliver(mut s, ch, mut cmds)
+        }
+        .FlushAccum => {
+            if !s.accumulated.is_empty() {
+                let text = s.accumulated.clone()
+                if s.bridge_present && s.paste_on_select {
+                    let _ = bridge_paste(text)
+                } else {
+                    let _ = clipboard_set(text)
+                }
+                s.accumulated = ""
+                cmds.quit()
+            }
+        }
+        .OpenPrefs => s.prefs_open = true
+        .ClosePrefs => s.prefs_open = false
+        .SetRunInBackground { value } => {
+            s.run_in_background = value
+            persist_bool(s, "run-in-background", value)
+        }
+        .SetPasteOnSelect { value } => {
+            s.paste_on_select = value
+            persist_bool(s, "paste-on-select", value)
+        }
+        .SetMulti { value } => {
+            s.multi_emoji = value
+            persist_bool(s, "multi-emoji", value)
+        }
+        .SetTimeout { value } => {
+            let v = value.to_i32()
+            s.timeout_ms = if v < 0i32 { 0i32 } else if v > 1000i32 { 1000i32 } else { v }
+            persist_int(s, "timeout-ms", s.timeout_ms)
+        }
+        .SetColumns { value } => {
+            s.columns = clamp_columns(value.to_i32())
+            persist_int(s, "columns", s.columns)
+            refresh_items(mut s)
+        }
+        .SetTone { index } => {
+            let t = index.to_i32()
+            s.tone = if t < 0i32 { 0i32 } else if t > 6i32 { 6i32 } else { t }
+            persist_tone(s, s.tone)
+            refresh_items(mut s)
+        }
+        .Poll => {
+            apply_settings(mut s)
+            s.bridge_present = poll_bridge()
+            refresh_items(mut s)
+            cmds.after(1000u32, .Poll)
+        }
+        .Close => cmds.quit()
+        .Noop => ()
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Host } fails { gobject.GError } {
+    provide { Emo, gioextra.Sys, gobject.Sys, gtk.Sys, adw.Sys } {
+        let st = State.init()
+        let cfg = adw.app.RunConfig {
+            app_id: BLOOD_APP_ID,
+            title: "Emoxidize",
+            width: 360i32,
+            height: 480i32,
+        }
+        adw.app.launch_with(cfg, st, draw, on)?
+    }
+}
+
+test "emoxidize_state_search_and_category" {
+    let st = State {}
+    st.recents = ["😀", "🐶"]
+    st.category = 1u8
+    refresh_items(mut st)
+    assert st.items.len() > 0u64
+    st.query = "fire"
+    refresh_items(mut st)
+    let has_fire = false
+    for item in st.items {
+        if item == "🔥" { has_fire = true }
+    }
+    assert has_fire
+}

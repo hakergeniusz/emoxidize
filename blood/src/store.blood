@@ -1,0 +1,150 @@
+/// Persistent recents list: one emoji per line, most-recent-first,
+/// de-duplicated, capped at 40. Stored under $XDG_DATA_HOME/emoxidize/recents.txt.
+namespace emoxidize
+
+pub const RECENTS_CAP: u64 = 40u64
+
+pub fn data_dir() -> str needs { std.sys.Env } {
+    match std.sys.Env.var_non_empty("XDG_DATA_HOME") {
+        .Some(v) => v
+        .None => match std.sys.Env.var_non_empty("HOME") {
+            .Some(h) => "$h/.local/share"
+            .None => "."
+        }
+    }
+}
+
+/// Remove blank lines and duplicates, keeping the first occurrence, cap at 40.
+pub fn sanitize(items: Vec<str>) -> Vec<str> {
+    let out = Vec.new<str>()
+    for raw in items {
+        let item = raw.trim()
+        if item.is_empty() { continue }
+        let seen = false
+        for existing in out {
+            if existing == item { seen = true; break }
+        }
+        if seen { continue }
+        out.push(item.clone())
+        if out.len() >= RECENTS_CAP { break }
+    }
+    out
+}
+
+pub fn sanitize_lines(text: str) -> Vec<str> {
+    let lines = Vec.new<str>()
+    for line in text.split("\n") {
+        lines.push(line.clone())
+    }
+    sanitize(lines)
+}
+
+pub fn serialize(items: Vec<str>) -> str {
+    let body: str = ""
+    for item in items {
+        if !body.is_empty() { body.push("\n") }
+        body.push(item)
+    }
+    if !body.is_empty() { body.push("\n") }
+    body
+}
+
+priv fn ensure_dir(path: str) needs { std.sys.Fs } {
+    let acc: str = ""
+    for part in path.split("/") {
+        if part.is_empty() { continue }
+        if acc.is_empty() {
+            if path.starts_with("/") { acc = "/" }
+            acc = "$acc$part"
+        } else {
+            acc = "$acc/$part"
+        }
+        let _ = try { std.sys.Fs.create_dir(acc)? } catch { std.sys.IoError { .. } => () }
+    }
+}
+
+pub struct Recents {
+    pub path: str
+    pub list: Vec<str>
+}
+
+pub fn Recents.open() -> Recents needs { std.sys.Env, std.sys.Fs } {
+    let path = "${data_dir()}/emoxidize/recents.txt"
+    let list = try {
+        let bytes = std.sys.Fs.read_regular_bounded(path, 65536u64)?
+        let text = bytes.to_str()?
+        sanitize_lines(text)
+    } catch {
+        std.sys.IoError { .. } => Vec.new<str>()
+        std.Malformed { .. } => Vec.new<str>()
+    }
+    let idx = path.rfind("/") ?? 0u64
+    ensure_dir(path[0u64..idx])
+    Recents { path, list }
+}
+
+pub fn Recents.touch(move r: Recents, ch: str) -> Recents needs { std.sys.Fs } {
+    let items = Vec.new<str>()
+    items.push(ch.clone())
+    for old in r.list {
+        if old != ch { items.push(old.clone()) }
+    }
+    r.list = sanitize(items)
+    r.save()
+    r
+}
+
+pub fn Recents.replace(move r: Recents, items: Vec<str>) -> Recents needs { std.sys.Fs } {
+    r.list = sanitize(items)
+    r.save()
+    r
+}
+
+pub fn Recents.save(r: Recents) needs { std.sys.Fs } {
+    let idx = r.path.rfind("/") ?? 0u64
+    ensure_dir(r.path[0u64..idx])
+    let body = serialize(r.list)
+    let _ = try { std.sys.Fs.write_atomic(r.path, body)? } catch {
+        std.sys.IoError { .. } => ()
+    }
+}
+
+test "sanitize trims deduplicates and caps" {
+    let items = Vec.new<str>()
+    for i in 0..60u64 {
+        items.push("😀")
+        items.push(" 😃 ")
+        items.push("")
+        items.push("🐶")
+    }
+    let out = sanitize(items)
+    assert out.len() == 3u64
+    assert out[0u64] == "😀"
+    assert out[1u64] == "😃"
+    assert out[2u64] == "🐶"
+    assert serialize(out) == "😀\n😃\n🐶\n"
+}
+
+test "sanitize_lines caps at forty" {
+    let text: str = ""
+    for i in 0..50u64 {
+        text.push("e$i\n")
+    }
+    let out = sanitize_lines(text)
+    assert out.len() == 40u64
+    assert out[0u64] == "e0"
+    assert out[39u64] == "e39"
+}
+
+test "data_dir prefers XDG_DATA_HOME then HOME" {
+    let map = std.sys.EnvMap.from([("XDG_DATA_HOME", "/tmp/xdg")]) ?? std.sys.EnvMap.empty()
+    let xdg = provide { std.sys.Env.Fixed(move map) } { data_dir() }
+    assert xdg == "/tmp/xdg"
+
+    let map2 = std.sys.EnvMap.from([("HOME", "/home/test")]) ?? std.sys.EnvMap.empty()
+    let home = provide { std.sys.Env.Fixed(move map2) } { data_dir() }
+    assert home == "/home/test/.local/share"
+
+    let empty = provide { std.sys.Env.Empty } { data_dir() }
+    assert empty == "."
+}

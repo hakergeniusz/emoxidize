@@ -1,0 +1,7 @@
+Workspace {
+    toolchain: "0.0.26"
+    members: [
+        ".",
+        "pkg/gioextra",
+    ]
+}
