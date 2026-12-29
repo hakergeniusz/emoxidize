@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""Generate src/emoji_data.rs for Emoxidize from public Unicode data.
+"""Generate src/emoji_data.rs or blood/src/emoji_data.blood for Emoxidize.
 
 Sources (downloaded to this directory on demand):
   - https://www.unicode.org/Public/emoji/latest/emoji-test.txt
   - https://raw.githubusercontent.com/unicode-org/cldr-json/main/cldr-json/cldr-annotations-full/annotations/en/annotations.json
 
 Usage: python3 tools/gen_emoji_data.py [output-path]
+       python3 tools/gen_emoji_data.py --from-rust src/emoji_data.rs blood/src/emoji_data.blood
        (default output: src/emoji_data.rs next to this checkout)
+
+The --from-rust mode converts the already-generated Rust catalog into the
+equivalent Blood catalog with no network access and no data changes.
 
 Clean-room note: produced exclusively from public Unicode data files.
 """
@@ -24,7 +28,66 @@ ANN_URL = ("https://raw.githubusercontent.com/unicode-org/cldr-json/main/"
 HERE = Path(__file__).parent
 TEST = HERE / "emoji-test.txt"
 ANN = HERE / "annotations-en.json"
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent / "src" / "emoji_data.rs"
+
+ARGV = sys.argv[1:]
+if ARGV[:1] == ["--from-rust"]:
+    SRC_RUST = Path(ARGV[1]) if len(ARGV) > 1 else HERE.parent / "src" / "emoji_data.rs"
+    OUT = Path(ARGV[2]) if len(ARGV) > 2 else HERE.parent / "blood" / "src" / "emoji_data.blood"
+    text = SRC_RUST.read_text(encoding="utf-8")
+    emoji_re = re.compile(
+        r'^\s*Emoji \{ ch: "(.*?)", name: "(.*?)", keywords: "(.*?)", cat: (\d+) \},$')
+    tone_re = re.compile(r'^\s*\("(.*?)", \["(.*?)"\]\),$')
+    emojis = []
+    tones = []
+    for line in text.splitlines():
+        m = emoji_re.match(line)
+        if m:
+            emojis.append((m.group(1), m.group(2), m.group(3), int(m.group(4))))
+            continue
+        m = tone_re.match(line)
+        if m:
+            tones.append((m.group(1), m.group(2).split('","')))
+    if not emojis or not tones:
+        raise SystemExit("could not parse Rust emoji catalog")
+    lines = [
+        "// Generated from src/emoji_data.rs by tools/gen_emoji_data.py --from-rust.",
+        "// Same Unicode/CLDR catalog and skin-tone variants as the Rust build. Do not edit by hand.",
+        "",
+        "namespace emoxidize",
+        "",
+        "@derive(Copy, Eq)",
+        "pub struct Emoji {",
+        "    pub ch: str",
+        "    pub name: str",
+        "    pub keywords: str",
+        "    pub cat: u8",
+        "}",
+        "",
+        "@derive(Copy, Eq)",
+        "pub struct ToneVariants {",
+        "    pub base: str",
+        "    pub variants: [str; 5]",
+        "}",
+        "",
+        "pub const EMOJIS: [Emoji; %d] = [" % len(emojis),
+    ]
+    for ch, name, keywords, cat in emojis:
+        lines.append('    Emoji { ch: "%s", name: "%s", keywords: "%s", cat: %du8 },' %
+                     (ch, name, keywords, cat))
+    lines.append("]")
+    lines.append("")
+    lines.append("pub const TONE_VARIANTS: [ToneVariants; %d] = [" % len(tones))
+    for base, variants in tones:
+        lines.append('    ToneVariants { base: "%s", variants: ["%s"] },' %
+                     (base, '", "'.join(variants)))
+    lines.append("]")
+    lines.append("")
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    OUT.write_text("\n".join(lines), encoding="utf-8")
+    print("blood catalog: %d emojis, %d tone bases -> %s" % (len(emojis), len(tones), OUT))
+    raise SystemExit(0)
+
+OUT = Path(ARGV[0]) if ARGV else HERE.parent / "src" / "emoji_data.rs"
 
 
 def fetch(url: str, dest: Path) -> None:

@@ -1,0 +1,6 @@
+namespace gioextra
+
+test "gioextra_dbus_name_owner" {
+    let ok = provide { Sys } { gioextra.dbus_name_has_owner("org.freedesktop.DBus") }
+    assert ok
+}

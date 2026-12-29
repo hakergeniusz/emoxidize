@@ -1,0 +1,14 @@
+Lock {
+  deps: [
+    LockedDep {
+      name: "gobject"
+      url: "https://github.com/nskier/blood-gtk.git"
+      version: "0.4.0"
+      ref: "refs/tags/v0.4.0"
+      commit: "513d1b1ba3cc89c33e37b5826cf91f4ffdfccb89"
+      hash: "blake3:73805f63eb20f335485b1e516c6ea143f2767fcf8239dadd8ef56101ef6ea44b"
+      path: "pkg/gobject"
+      allow_ffi: true
+    }
+  ]
+}

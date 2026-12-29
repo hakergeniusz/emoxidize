@@ -1,0 +1,804 @@
+/// Emoxidize Blood application: direct GTK4/libadwaita UI over the C23 shim.
+/// Mirrors the Rust picker layout and lifecycle: single-instance GApplication,
+/// header search entry, FlowBox emoji grid, bottom category bar, separate
+/// preferences window, live settings, bridge watching, and run-in-background.
+namespace emoxidize
+
+const SCHEMA_ID: str = "io.github.hakergeniusz.Emoxidize"
+const BLOOD_APP_ID: str = "io.github.hakergeniusz.Emoxidize-blood"
+
+const KEY_ESCAPE: i64 = 0xff1bi64
+const KEY_UP: i64 = 0xff52i64
+const KEY_DOWN: i64 = 0xff54i64
+const KEY_LEFT: i64 = 0xff51i64
+const KEY_RIGHT: i64 = 0xff53i64
+const KEY_W: i64 = 0x77i64
+
+const SLOT_APP_ACTIVATE: u32 = 1u32
+const SLOT_WINDOW_CLOSE: u32 = 2u32
+const SLOT_GEAR: u32 = 3u32
+const SLOT_CLOSE: u32 = 4u32
+const SLOT_SEARCH_CHANGED: u32 = 5u32
+const SLOT_SEARCH_ACTIVATE: u32 = 6u32
+const SLOT_ENTRY_KEY: u32 = 7u32
+const SLOT_WINDOW_KEY: u32 = 8u32
+const SLOT_CATEGORY: u32 = 9u32
+const SLOT_CELL: u32 = 10u32
+const SLOT_BRIDGE: u32 = 11u32
+const SLOT_SETTINGS: u32 = 12u32
+const SLOT_PREFS_KEY: u32 = 13u32
+const SLOT_PREFS_SWITCH: u32 = 14u32
+const SLOT_PREFS_SPIN: u32 = 15u32
+const SLOT_PREFS_TONE: u32 = 16u32
+const SLOT_PREFS_COPY: u32 = 17u32
+const SLOT_MULTI_TIMER: u32 = 18u32
+
+const TONE_DROPDOWN_ITEMS: str = "👍\n👍🏻\n👍🏼\n👍🏽\n👍🏾\n👍🏿\n👍🏻👍🏿"
+
+const CSS: str = "flowboxchild { padding: 0; } .emoji-cell { background: @card_bg_color; color: @window_fg_color; border: none; box-shadow: none; border-radius: 12px; font-size: 28px; min-width: 52px; min-height: 52px; padding: 0; } .emoji-cell:hover { filter: brightness(1.15); } .emoji-cell:focus { outline: 2px solid @accent_color; outline-offset: 1px; } .category-tab { font-size: 14px; min-height: 30px; min-width: 0; padding: 0 2px; border-radius: 12px; background: none; border: none; box-shadow: none; outline: none; } .category-tab.active { background: alpha(@accent_bg_color, 0.30); } .not-installed { color: @error_color; } .dimmed { opacity: 0.5; }"
+
+const USAGE: str = "Usage:\n  emoxidize [OPTION…]\n\nHelp Options:\n  -h, --help                 Show help options\n  --help-all                 Show all help options\n  --help-gapplication        Show GApplication options\n\nApplication Options:\n  --gapplication-service     Enter service mode (idle on the session bus; later\n                             launches activate the picker instead of starting a\n                             new process)\n"
+
+pub struct Picker {
+    pub app: u64 = 0u64
+    pub win: u64 = 0u64
+    pub entry: u64 = 0u64
+    pub flow: u64 = 0u64
+    pub tabs: Vec<u64> = []
+    pub cell_btns: Vec<u64> = []
+    pub items: Vec<str> = []
+    pub settings: Option<Settings> = .None
+    pub recents: Vec<str> = []
+    pub category: u8 = 0u8
+    pub restore_category: u8 = 0u8
+    pub searching: bool = false
+    pub switching: bool = false
+    pub query: str = ""
+    pub multi_buffer: str = ""
+    pub timer_id: u32 = 0u32
+    pub bridge_present: bool = false
+    pub running: bool = true
+    pub lang: Lang = .English
+    pub columns: i32 = 5i32
+    pub tone: i32 = 0i32
+    pub timeout_ms: i32 = 0i32
+    pub multi_emoji: bool = false
+    pub paste_on_select: bool = false
+    pub run_in_background: bool = false
+    pub prefs_win: u64 = 0u64
+    pub pref_paste_sw: u64 = 0u64
+    pub pref_badge: u64 = 0u64
+    pub pref_multi_sw: u64 = 0u64
+    pub pref_delay_row: u64 = 0u64
+    pub pref_delay_spin: u64 = 0u64
+    pub pref_tone_dd: u64 = 0u64
+    pub pref_cols_spin: u64 = 0u64
+    pub pref_bg_sw: u64 = 0u64
+    pub pref_cmd_entry: u64 = 0u64
+    pub shortcut_command: str = "/usr/bin/emoxidize"
+}
+
+priv fn print_stdout(s: str) needs { std.sys.Stdio } {
+    let b = std.bytes.of_str(s)
+    let _ = try { std.sys.Stdio.write_out(b.view_of())? } catch { std.sys.IoError { .. } => () }
+}
+
+priv fn st_bool(p: Picker, key: str) -> bool needs { Emo } {
+    match p.settings {
+        .Some(st) => Settings.boolean(st, key)
+        .None => false
+    }
+}
+
+priv fn st_int(p: Picker, key: str) -> i32 needs { Emo } {
+    match p.settings {
+        .Some(st) => Settings.integer(st, key)
+        .None => 0i32
+    }
+}
+
+priv fn st_tone(p: Picker) -> i32 needs { Emo } {
+    match p.settings {
+        .Some(st) => Settings.tone(st)
+        .None => 0i32
+    }
+}
+
+priv fn st_strings(p: Picker, key: str) -> Vec<str> needs { Emo } {
+    match p.settings {
+        .Some(st) => Settings.strings(st, key)
+        .None => Vec.new<str>()
+    }
+}
+
+priv fn set_bool_setting(p: Picker, key: str, value: bool) needs { Emo } {
+    match p.settings {
+        .Some(st) => { let _ = Settings.set_boolean(st, key, value) }
+        .None => ()
+    }
+}
+
+priv fn set_int_setting(p: Picker, key: str, value: i32) needs { Emo } {
+    match p.settings {
+        .Some(st) => { let _ = Settings.set_integer(st, key, value) }
+        .None => ()
+    }
+}
+
+priv fn set_tone_setting(p: Picker, value: i32) needs { Emo } {
+    match p.settings {
+        .Some(st) => { let _ = Settings.set_tone(st, value) }
+        .None => ()
+    }
+}
+
+priv fn set_strings_setting(p: Picker, key: str, items: Vec<str>) needs { Emo } {
+    match p.settings {
+        .Some(st) => { let _ = Settings.set_strings(st, key, items) }
+        .None => ()
+    }
+}
+
+priv fn picker_category_items(p: Picker, cat: u8) -> Vec<str> {
+    if cat == CAT_RECENTS {
+        return p.recents.clone()
+    }
+    category_items(cat, p.tone, Vec.new<str>())
+}
+
+priv fn load_settings(mut p: Picker) needs { Emo } {
+    p.columns = clamp_columns(st_int(p, "columns"))
+    p.tone = st_tone(p)
+    p.timeout_ms = st_int(p, "timeout-ms")
+    p.multi_emoji = st_bool(p, "multi-emoji")
+    p.paste_on_select = st_bool(p, "paste-on-select")
+    p.run_in_background = st_bool(p, "run-in-background")
+}
+
+priv fn update_pill(p: Picker) needs { Emo } {
+    let i: u64 = 0u64
+    while i < p.tabs.len() {
+        if i.to_u8() == p.category {
+            widget_add_css_class(p.tabs[i], "active")
+        } else {
+            widget_remove_css_class(p.tabs[i], "active")
+        }
+        i += 1u64
+    }
+}
+
+priv fn focus_first(p: Picker) needs { Emo } {
+    if !p.cell_btns.is_empty() {
+        let _ = flow_focus_index(p.flow, 0i64)
+    }
+}
+
+priv fn populate(mut p: Picker, items: Vec<str>, focus: bool) needs { Emo } {
+    let i: u64 = 0u64
+    while i < p.cell_btns.len() {
+        flow_remove(p.flow, p.cell_btns[i])
+        i += 1u64
+    }
+    p.cell_btns.clear()
+    p.items = items.clone()
+    let idx: u64 = 0u64
+    while idx < p.items.len() {
+        let ch = p.items[idx].clone()
+        let label = label_new(ch)
+        label_set_max_width_chars(label, 1i32)
+        label_set_ellipsize(label, 3i32)
+        let btn = button_new("", "", SLOT_CELL, idx.to_i32())
+        widget_add_css_class(btn, "emoji-cell")
+        widget_set_size_request(btn, 54i32, 54i32)
+        widget_set_focusable(btn, true)
+        button_set_child(btn, label)
+        flow_append(p.flow, btn)
+        p.cell_btns.push(btn)
+        idx += 1u64
+    }
+    if focus { focus_first(p) }
+}
+
+priv fn show_category(mut p: Picker, cat: u8, focus: bool) needs { Emo } {
+    p.category = cat
+    p.searching = false
+    let items = picker_category_items(p, cat)
+    populate(mut p, items, focus)
+    update_pill(p)
+}
+
+priv fn run_search(mut p: Picker, query: str) needs { Emo } {
+    let items = search_items(query, p.tone)
+    populate(mut p, items, false)
+}
+
+priv fn rerender(mut p: Picker) needs { Emo } {
+    if p.searching {
+        let q = p.query.clone()
+        run_search(mut p, q)
+    } else {
+        let items = picker_category_items(p, p.category)
+        populate(mut p, items, false)
+    }
+}
+
+priv fn on_search_changed(mut p: Picker, query: str) needs { Emo } {
+    if p.switching {
+        p.switching = false
+        return
+    }
+    p.query = query.clone()
+    if query.is_empty() {
+        if p.searching {
+            let restore = p.restore_category
+            show_category(mut p, restore, true)
+        }
+    } else {
+        if !p.searching {
+            p.restore_category = p.category
+        }
+        p.searching = true
+        run_search(mut p, query)
+    }
+}
+
+priv fn switch_to_category(mut p: Picker, cat: u8) needs { Emo } {
+    if !p.query.is_empty() {
+        p.switching = true
+        p.query = ""
+        search_entry_set_text(p.entry, "")
+    }
+    show_category(mut p, cat, true)
+}
+
+priv fn apply_columns(mut p: Picker) needs { Emo } {
+    let columns = clamp_columns(p.columns)
+    p.columns = columns
+    flow_set_columns(p.flow, columns)
+    window_set_default_size(p.win, window_width_for_columns(columns), WINDOW_HEIGHT)
+}
+
+priv fn clear_timer(mut p: Picker) needs { Emo, gobject.Sys } {
+    if p.timer_id != 0u32 {
+        let _ = gobject.Sys.source_remove(p.timer_id)
+        p.timer_id = 0u32
+    }
+}
+
+priv fn dismiss(mut p: Picker) needs { Emo } {
+    if p.run_in_background {
+        widget_set_visible(p.win, false)
+    } else {
+        p.running = false
+        app_quit(p.app)
+    }
+}
+
+priv fn select(mut p: Picker, ch: str) needs { Emo, gobject.Sys, std.sys.Env, std.sys.Fs } {
+    let rec = Recents.open()
+    let updated = rec.touch(ch.clone())
+    p.recents = updated.list.clone()
+    set_strings_setting(p, "recents", p.recents.clone())
+    if p.category == CAT_RECENTS && !p.searching {
+        populate(mut p, p.recents.clone(), false)
+    }
+    let use_bridge = p.paste_on_select && p.bridge_present
+    if p.multi_emoji {
+        p.multi_buffer.push(ch.clone())
+        if !use_bridge {
+            let _ = clipboard_set(p.multi_buffer.clone())
+        }
+        let ms = if p.timeout_ms < 0i32 { 0i32 } else { p.timeout_ms }
+        if ms > 0i32 {
+            clear_timer(mut p)
+            p.timer_id = gobject.Sys.timeout_once(ms.to_u32(), SLOT_MULTI_TIMER, 0i64)
+        }
+    } else if use_bridge && bridge_paste(ch) {
+        dismiss(mut p)
+    } else {
+        let _ = clipboard_set(ch.clone())
+        dismiss(mut p)
+    }
+}
+
+priv fn flush_multi(mut p: Picker) needs { Emo, gobject.Sys } {
+    p.timer_id = 0u32
+    let buffer = p.multi_buffer.clone()
+    let pasted = false
+    if p.paste_on_select && !buffer.is_empty() {
+        pasted = bridge_paste(buffer.clone())
+    }
+    if !pasted && !buffer.is_empty() {
+        let _ = clipboard_set(buffer)
+    }
+    dismiss(mut p)
+}
+
+priv fn activate_first(mut p: Picker) needs { Emo, gobject.Sys, std.sys.Env, std.sys.Fs } {
+    if !p.items.is_empty() {
+        let ch = p.items[0u64].clone()
+        select(mut p, ch)
+    }
+}
+
+// ---------------- Preferences window ----------------
+
+priv fn section_label(title: str) -> u64 needs { Emo } {
+    let lbl = label_new(title)
+    label_set_xalign(lbl, 0.0f32)
+    widget_add_css_class(lbl, "title-4")
+    lbl
+}
+
+priv fn shortcut_command() -> str needs { std.sys.Env } {
+    if std.sys.Env.var_non_empty("APPIMAGE") is .Some(v) { return v.clone() }
+    if std.sys.Env.var_non_empty("ARGV0") is .Some(v) { return v.clone() }
+    "/usr/bin/emoxidize".clone()
+}
+
+priv fn update_prefs_extension(p: Picker) needs { Emo } {
+    if p.prefs_win == 0u64 || p.pref_badge == 0u64 { return }
+    if p.bridge_present {
+        label_set_text(p.pref_badge, tr(p.lang, "● Installed"))
+        widget_remove_css_class(p.pref_badge, "not-installed")
+        widget_set_sensitive(p.pref_paste_sw, true)
+    } else {
+        label_set_text(p.pref_badge, tr(p.lang, "● Not installed"))
+        widget_add_css_class(p.pref_badge, "not-installed")
+        widget_set_sensitive(p.pref_paste_sw, false)
+    }
+}
+
+priv fn update_prefs_dim(p: Picker) needs { Emo } {
+    if p.prefs_win == 0u64 || p.pref_delay_row == 0u64 { return }
+    if !p.multi_emoji || p.timeout_ms == 0i32 {
+        widget_add_css_class(p.pref_delay_row, "dimmed")
+    } else {
+        widget_remove_css_class(p.pref_delay_row, "dimmed")
+    }
+}
+
+priv fn sync_prefs(p: Picker) needs { Emo } {
+    if p.prefs_win == 0u64 { return }
+    switch_row_set_active(p.pref_paste_sw, p.paste_on_select)
+    switch_row_set_active(p.pref_multi_sw, p.multi_emoji)
+    spin_set_value(p.pref_delay_spin, p.timeout_ms.to_f64())
+    dropdown_set_selected(p.pref_tone_dd, p.tone.to_u32())
+    spin_set_value(p.pref_cols_spin, p.columns.to_f64())
+    switch_row_set_active(p.pref_bg_sw, p.run_in_background)
+    update_prefs_extension(p)
+    update_prefs_dim(p)
+}
+
+priv fn build_prefs(mut p: Picker) needs { Emo, std.sys.Env } {
+    let lang = p.lang
+    p.shortcut_command = shortcut_command()
+    p.prefs_win = adw_window_new(p.win, 600i32, 770i32, SLOT_PREFS_KEY)
+    window_set_title(p.prefs_win, tr(lang, "Preferences"))
+
+    let page = box_new(true, 18i32)
+    widget_set_margins(page, 12i32, 12i32, 12i32, 12i32)
+
+    // Extension
+    box_append(page, section_label(tr(lang, "Extension")))
+    let group = prefs_group_new()
+    let paste_sw = switch_row_new(
+        tr(lang, "Paste automatically"),
+        tr(lang, "Paste the selected emoji directly into the focused window (requires the GNOME Shell extension)"),
+        p.paste_on_select, false, SLOT_PREFS_SWITCH, 0i32)
+    p.pref_paste_sw = paste_sw
+    let badge = label_new(tr(lang, "● Not installed"))
+    widget_add_css_class(badge, "not-installed")
+    widget_set_align(badge, 0i32, 3i32)
+    p.pref_badge = badge
+    action_row_add_suffix(paste_sw, badge)
+    prefs_group_add(group, paste_sw)
+    let ext_row = action_row_new(
+        tr(lang, "GNOME Shell Extension"),
+        tr(lang, "Ships with the emoxidize packages; install the extension (see the project README) and run: gnome-extensions enable emoxidize@hakergeniusz"))
+    let get_ext = link_button_new("https://github.com/hakergeniusz/emoxidize#gnome-shell-paste-bridge", tr(lang, "Install guide"))
+    widget_set_align(get_ext, 0i32, 3i32)
+    action_row_add_suffix(ext_row, get_ext)
+    prefs_group_add(group, ext_row)
+    box_append(page, group)
+
+    // Behavior
+    box_append(page, section_label(tr(lang, "Behavior")))
+    let group2 = prefs_group_new()
+    let multi_sw = switch_row_new(
+        tr(lang, "Multi-emoji mode"),
+        tr(lang, "Select multiple emojis consecutively before pasting"),
+        p.multi_emoji, true, SLOT_PREFS_SWITCH, 1i32)
+    p.pref_multi_sw = multi_sw
+    prefs_group_add(group2, multi_sw)
+    let delay_row = action_row_new(
+        tr(lang, "Paste delay (ms)"),
+        tr(lang, "Time to wait after the last emoji selection before pasting"))
+    p.pref_delay_row = delay_row
+    let delay_spin = spin_new(0.0f64, 1000.0f64, 50.0f64, p.timeout_ms.to_f64(), SLOT_PREFS_SPIN, 0i32)
+    widget_set_align(delay_spin, 0i32, 3i32)
+    p.pref_delay_spin = delay_spin
+    action_row_add_suffix(delay_row, delay_spin)
+    prefs_group_add(group2, delay_row)
+    box_append(page, group2)
+
+    // Appearance
+    box_append(page, section_label(tr(lang, "Appearance")))
+    let group3 = prefs_group_new()
+    let tone_row = action_row_new(
+        tr(lang, "Skin tone"),
+        tr(lang, "Default skin tone used for emojis that support it"))
+    let tone_dd = dropdown_new(TONE_DROPDOWN_ITEMS, p.tone.to_u32(), SLOT_PREFS_TONE)
+    widget_set_align(tone_dd, 0i32, 3i32)
+    p.pref_tone_dd = tone_dd
+    action_row_add_suffix(tone_row, tone_dd)
+    prefs_group_add(group3, tone_row)
+    let cols_row = action_row_new(
+        tr(lang, "Columns"),
+        tr(lang, "Number of columns in the emoji grid"))
+    let cols_spin = spin_new(5.0f64, 15.0f64, 1.0f64, p.columns.to_f64(), SLOT_PREFS_SPIN, 1i32)
+    widget_set_align(cols_spin, 0i32, 3i32)
+    p.pref_cols_spin = cols_spin
+    action_row_add_suffix(cols_row, cols_spin)
+    prefs_group_add(group3, cols_row)
+    box_append(page, group3)
+
+    // System
+    box_append(page, section_label(tr(lang, "System")))
+    let group4 = prefs_group_new()
+    let bg_sw = switch_row_new(
+        tr(lang, "Run in background"),
+        tr(lang, "Keep the app running after closing for faster startup"),
+        p.run_in_background, true, SLOT_PREFS_SWITCH, 2i32)
+    p.pref_bg_sw = bg_sw
+    prefs_group_add(group4, bg_sw)
+    let shortcut_row = action_row_new(
+        tr(lang, "Keyboard shortcut"),
+        tr(lang, "Add this command to your system's keyboard settings to open Emoxidize with a shortcut"))
+    let cmd_entry = entry_new(p.shortcut_command.clone(), false)
+    entry_set_width_chars(cmd_entry, 20i32)
+    widget_set_align(cmd_entry, 0i32, 3i32)
+    p.pref_cmd_entry = cmd_entry
+    let copy_btn = button_new("", "edit-copy-symbolic", SLOT_PREFS_COPY, 0i32)
+    widget_add_css_class(copy_btn, "circular")
+    widget_set_tooltip(copy_btn, tr(lang, "Copy command"))
+    widget_set_align(copy_btn, 0i32, 3i32)
+    let cmd_box = box_new(false, 6i32)
+    box_append(cmd_box, cmd_entry)
+    box_append(cmd_box, copy_btn)
+    action_row_add_suffix(shortcut_row, cmd_box)
+    prefs_group_add(group4, shortcut_row)
+    box_append(page, group4)
+
+    let footer = label_new("Emoxidize v1.0.0 • Blood")
+    widget_add_css_class(footer, "dim-label")
+    widget_set_align(footer, 3i32, 0i32)
+    widget_set_margins(footer, 6i32, 0i32, 0i32, 0i32)
+    box_append(page, footer)
+
+    let scrolled = scrolled_new()
+    scrolled_set_policy(scrolled, 2i32, 1i32)
+    scrolled_set_child(scrolled, page)
+    widget_set_expand(scrolled, false, true)
+    let root = box_new(true, 0i32)
+    box_append(root, header_bar_new())
+    box_append(root, scrolled)
+    prefs_set_child(p.prefs_win, root)
+    sync_prefs(p)
+}
+
+priv fn open_prefs(mut p: Picker) needs { Emo, std.sys.Env } {
+    if p.prefs_win == 0u64 {
+        build_prefs(mut p)
+    } else {
+        sync_prefs(p)
+    }
+    window_present(p.prefs_win)
+}
+
+// ---------------- settings application ----------------
+
+priv fn apply_setting(mut p: Picker, key: str) needs { Emo, gobject.Sys, std.sys.Env, std.sys.Fs } {
+    if key == "columns" {
+        p.columns = clamp_columns(st_int(p, "columns"))
+        apply_columns(mut p)
+        sync_prefs(p)
+    } else if key == "skin-tone" {
+        p.tone = st_tone(p)
+        rerender(mut p)
+        sync_prefs(p)
+    } else if key == "multi-emoji" {
+        p.multi_emoji = st_bool(p, "multi-emoji")
+        p.multi_buffer = ""
+        clear_timer(mut p)
+        sync_prefs(p)
+    } else if key == "timeout-ms" {
+        p.timeout_ms = st_int(p, "timeout-ms")
+        sync_prefs(p)
+    } else if key == "run-in-background" {
+        p.run_in_background = st_bool(p, "run-in-background")
+        sync_prefs(p)
+    } else if key == "paste-on-select" {
+        p.paste_on_select = st_bool(p, "paste-on-select")
+        sync_prefs(p)
+    } else if key == "recents" {
+        let incoming = st_strings(p, "recents")
+        let clean = sanitize(incoming)
+        if clean != p.recents {
+            p.recents = clean.clone()
+            let rec = Recents.open()
+            let updated = rec.replace(clean)
+            p.recents = updated.list.clone()
+            if p.category == CAT_RECENTS && !p.searching {
+                populate(mut p, p.recents.clone(), false)
+            }
+        }
+    }
+}
+
+// ---------------- event handling ----------------
+
+priv fn handle_window_key(mut p: Picker, keyval: i64, state: i64, text: str)
+    needs { Emo, gobject.Sys, std.sys.Env, std.sys.Fs } {
+    let _ = state
+    if keyval == KEY_ESCAPE {
+        dismiss(mut p)
+        return
+    }
+    if !text.is_empty() {
+        if !widget_has_focus(p.entry) {
+            let _ = widget_grab_focus(p.entry)
+        }
+        entry_insert_char(p.entry, text.clone())
+        return
+    }
+    let delta: i64 = if keyval == KEY_RIGHT { 1i64 }
+        else if keyval == KEY_LEFT { -1i64 }
+        else if keyval == KEY_DOWN { p.columns.to_i64() }
+        else if keyval == KEY_UP { -p.columns.to_i64() }
+        else { 0i64 }
+    if delta != 0i64 && !p.items.is_empty() {
+        let current = flow_focused_index(p.flow)
+        if current >= 0i64 {
+            let last = p.items.len().to_i64() - 1i64
+            let raw = current + delta
+            let target = if raw < 0i64 { 0i64 } else if raw > last { last } else { raw }
+            let _ = flow_focus_index(p.flow, target)
+        }
+    }
+}
+
+priv fn process_event(mut p: Picker, ev: gobject.RawEvent, text: str)
+    needs { Emo, gobject.Sys, std.sys.Env, std.sys.Fs } {
+    if ev.kind == gobject.EV_APP_ACTIVATE && ev.slot == SLOT_APP_ACTIVATE {
+        window_present(p.win)
+        focus_first(p)
+    } else if ev.kind == gobject.EV_CLOSE_REQUEST && ev.slot == SLOT_WINDOW_CLOSE {
+        dismiss(mut p)
+    } else if ev.kind == gobject.EV_CLICKED {
+        if ev.slot == SLOT_GEAR {
+            open_prefs(mut p)
+        } else if ev.slot == SLOT_CLOSE {
+            dismiss(mut p)
+        } else if ev.slot == SLOT_CATEGORY {
+            switch_to_category(mut p, ev.a.to_i32().to_u8())
+        } else if ev.slot == SLOT_CELL {
+            let idx = ev.a
+            if idx >= 0i64 && idx.to_u64() < p.items.len() {
+                let ch = p.items[idx.to_u64()].clone()
+                select(mut p, ch)
+            }
+        } else if ev.slot == SLOT_PREFS_COPY {
+            let _ = clipboard_set(p.shortcut_command.clone())
+        }
+    } else if ev.kind == gobject.EV_TEXT_CHANGED && ev.slot == SLOT_SEARCH_CHANGED {
+        on_search_changed(mut p, text)
+    } else if ev.kind == gobject.EV_ACTIVATED && ev.slot == SLOT_SEARCH_ACTIVATE {
+        activate_first(mut p)
+    } else if ev.kind == gobject.EV_SIGNAL {
+        if ev.slot == SLOT_WINDOW_KEY {
+            handle_window_key(mut p, ev.a, ev.b, text)
+        } else if ev.slot == SLOT_ENTRY_KEY {
+            if ev.a == KEY_UP || ev.a == KEY_DOWN {
+                focus_first(p)
+            }
+        } else if ev.slot == SLOT_PREFS_KEY {
+            let ctrl = (ev.b & 4i64) != 0i64
+            if ev.a == KEY_ESCAPE || (ctrl && ev.a == KEY_W) {
+                if p.prefs_win != 0u64 { window_close(p.prefs_win) }
+            }
+        } else if ev.slot == SLOT_BRIDGE {
+            p.bridge_present = ev.a != 0i64
+            update_prefs_extension(p)
+        } else if ev.slot == SLOT_SETTINGS {
+            apply_setting(mut p, text)
+        }
+    } else if ev.kind == gobject.EV_VALUE_CHANGED {
+        if ev.slot == SLOT_PREFS_SWITCH {
+            let id = ev.a.to_i32()
+            let active = ev.b != 0i64
+            if id == 0i32 {
+                if st_bool(p, "paste-on-select") != active { set_bool_setting(p, "paste-on-select", active) }
+            } else if id == 1i32 {
+                if st_bool(p, "multi-emoji") != active { set_bool_setting(p, "multi-emoji", active) }
+            } else if id == 2i32 {
+                if st_bool(p, "run-in-background") != active { set_bool_setting(p, "run-in-background", active) }
+            }
+        } else if ev.slot == SLOT_PREFS_SPIN {
+            let id = ev.a.to_i32()
+            if id == 0i32 {
+                let raw = spin_get_value(p.pref_delay_spin).to_i32()
+                let v = if raw < 0i32 { 0i32 } else if raw > 1000i32 { 1000i32 } else { raw }
+                if st_int(p, "timeout-ms") != v { set_int_setting(p, "timeout-ms", v) }
+            } else if id == 1i32 {
+                let v = clamp_columns(spin_get_value(p.pref_cols_spin).to_i32())
+                if st_int(p, "columns") != v { set_int_setting(p, "columns", v) }
+            }
+        } else if ev.slot == SLOT_PREFS_TONE {
+            let t = ev.a.to_i32()
+            let v = if t < 0i32 { 0i32 } else if t > 6i32 { 6i32 } else { t }
+            if st_tone(p) != v { set_tone_setting(p, v) }
+        }
+    } else if ev.kind == gobject.EV_TIMEOUT && ev.slot == SLOT_MULTI_TIMER {
+        flush_multi(mut p)
+    }
+}
+
+priv fn build_picker(mut p: Picker, app: u64) -> bool
+    needs { Emo, gobject.Sys, std.sys.Env, std.sys.Fs } {
+    p.app = app
+    p.lang = detect()
+    let st = Settings.open(SCHEMA_ID)
+    match st {
+        .Some(v) => p.settings = .Some(v)
+        .None => return false
+    }
+    let rec = Recents.open()
+    p.recents = rec.list.clone()
+    load_settings(mut p)
+    let _ = css_apply(CSS)
+
+    p.win = window_new(app, "Emoxidize", window_width_for_columns(p.columns), WINDOW_HEIGHT, SLOT_WINDOW_CLOSE)
+    window_connect_key(p.win, SLOT_WINDOW_KEY)
+
+    let header = header_bar_new()
+    header_bar_set_show_title_buttons(header, false)
+    let gear = button_new("", "preferences-system-symbolic", SLOT_GEAR, 0i32)
+    widget_add_css_class(gear, "flat")
+    widget_add_css_class(gear, "circular")
+    widget_set_tooltip(gear, tr(p.lang, "Preferences"))
+    header_bar_pack_start(header, gear)
+    let close = button_new("", "window-close-symbolic", SLOT_CLOSE, 0i32)
+    widget_add_css_class(close, "flat")
+    widget_add_css_class(close, "circular")
+    widget_set_tooltip(close, tr(p.lang, "Close"))
+    header_bar_pack_end(header, close)
+    let entry = search_entry_new(tr(p.lang, "Search emojis..."), SLOT_SEARCH_CHANGED,
+        SLOT_SEARCH_ACTIVATE, SLOT_ENTRY_KEY)
+    header_bar_set_title_widget(header, entry)
+    p.entry = entry
+
+    let flow = flow_new()
+    p.flow = flow
+    let scrolled = scrolled_new()
+    scrolled_set_policy(scrolled, 2i32, 1i32)
+    scrolled_set_child(scrolled, flow)
+    widget_set_expand(scrolled, false, true)
+
+    let cat_bar = box_new(false, 2i32)
+    box_set_homogeneous(cat_bar, true)
+    widget_set_margins(cat_bar, 4i32, 5i32, 4i32, 4i32)
+    let i: u64 = 0u64
+    while i < 10u64 {
+        let lbl = label_new(CATEGORY_GLYPHS[i])
+        let tab = button_new("", "", SLOT_CATEGORY, i.to_i32())
+        widget_add_css_class(tab, "category-tab")
+        widget_set_size_request(tab, 28i32, 30i32)
+        button_set_child(tab, lbl)
+        widget_set_tooltip(tab, tr(p.lang, CATEGORY_NAMES[i]))
+        box_append(cat_bar, tab)
+        p.tabs.push(tab)
+        i += 1u64
+    }
+
+    let root = box_new(true, 0i32)
+    box_append(root, header)
+    box_append(root, scrolled)
+    box_append(root, separator_new())
+    box_append(root, cat_bar)
+    window_set_child(p.win, root)
+
+    let start = if p.recents.is_empty() { 1u8 } else { CAT_RECENTS }
+    p.restore_category = start
+    show_category(mut p, start, true)
+    apply_columns(mut p)
+
+    let mirrored = st_strings(p, "recents")
+    if mirrored != p.recents {
+        set_strings_setting(p, "recents", p.recents.clone())
+    }
+    true
+}
+
+priv fn connect_settings(p: Picker) needs { Emo } {
+    match p.settings {
+        .Some(st) => {
+            let keys = ["columns", "skin-tone", "multi-emoji", "timeout-ms", "run-in-background", "paste-on-select", "recents"]
+            for key in keys {
+                let _ = Settings.connect_changed(st, key, SLOT_SETTINGS)
+            }
+        }
+        .None => ()
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Host } {
+    provide { Emo, gobject.Sys } {
+        if !gtk_init() {
+            std.sys.Stdio.eprintln("Gtk-WARNING **: Failed to open display")
+            return 1u8
+        }
+        let args = std.os.args()
+        let service = false
+        for arg in args {
+            if arg == "-h" || arg == "--help" || arg == "-?" || arg == "--help-all" || arg == "--help-gapplication" {
+                print_stdout(USAGE.clone())
+                return 0u8
+            } else if arg == "--gapplication-service" {
+                service = true
+            } else if arg.starts_with("-") && arg != "-" {
+                print_stdout("Unknown option ${arg}\n")
+            }
+        }
+
+        let app = app_new(BLOOD_APP_ID, 0i32, SLOT_APP_ACTIVATE)
+        if app == 0u64 { return 1u8 }
+        let reg = app_register(app, service)
+        if reg < 0i32 { return 1u8 }
+        if reg == 1i32 { return 0u8 }
+
+        let p = Picker {}
+        if !build_picker(mut p, app) {
+            app_quit(app)
+            return 1u8
+        }
+        connect_settings(p)
+        bridge_init(SLOT_BRIDGE)
+        if !service {
+            window_present(p.win)
+            focus_first(p)
+        }
+
+        let ev_buf = Vec.filled<gobject.RawEvent>(64u64, gobject.RawEvent {})
+        let txt_buf = Vec.filled<u8>(65536u64, 0u8)
+        while p.running {
+            let written: u64 = 0u64
+            let n = gobject.Sys.poll_events(1i32, mut ev_buf, mut txt_buf, mut written)
+            let i: u64 = 0u64
+            while i < n {
+                let ev = ev_buf[i]
+                let text = if ev.text_len > 0u32 && written > 0u64 {
+                    gobject.event_text(ev, txt_buf.view_of()[0u64..written])
+                } else { "" }
+                process_event(mut p, ev, text)
+                i += 1u64
+            }
+        }
+        0u8
+    }
+}
+
+test "emoxidize_state_search_and_category" {
+    let st = Picker {}
+    st.recents = ["😀", "🐶"]
+    st.category = 1u8
+    st.tone = 0i32
+    let items = picker_category_items(st, 1u8)
+    assert items.len() > 0u64
+    let fire = search_items("fire", 0i32)
+    let has_fire = false
+    for item in fire {
+        if item == "🔥" { has_fire = true }
+    }
+    assert has_fire
+}

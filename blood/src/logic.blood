@@ -1,0 +1,185 @@
+/// Pure picker logic: categories, search ranking, skin tones and geometry.
+namespace emoxidize
+
+pub const APP_ID: str = "io.github.hakergeniusz.Emoxidize"
+pub const BUS_NAME: str = "io.github.hakergeniusz.Emoxidize.Extension"
+pub const OBJECT_PATH: str = "/io/github/hakergeniusz/Emoxidize"
+pub const CAT_RECENTS: u8 = 0u8
+pub const TONE_ALL: i32 = 6i32
+pub const WINDOW_HEIGHT: i32 = 400i32
+
+pub const CATEGORY_GLYPHS: [str; 10] = [
+    "🕘", "😀", "✋", "🐶", "🍎", "✈️", "⚽", "💡", "❤️", "🏁"
+]
+
+pub const CATEGORY_NAMES: [str; 10] = [
+    "Recents", "Smileys", "People", "Animals", "Food",
+    "Travel", "Activities", "Objects", "Symbols", "Flags"
+]
+
+pub const TONE_LABELS: [str; 7] = [
+    "👍", "👍🏻", "👍🏼", "👍🏽", "👍🏾", "👍🏿", "👍🏻👍🏿"
+]
+
+pub fn window_width_for_columns(columns: i32) -> i32 {
+    60i32 * columns + 33i32
+}
+
+pub fn clamp_columns(columns: i32) -> i32 {
+    if columns < 5i32 { 5i32 } else if columns > 15i32 { 15i32 } else { columns }
+}
+
+/// Base glyph -> five skin-tone variants, or the unchanged glyph.
+pub fn apply_tone(move ch: str, tone: i32) -> str {
+    if tone <= 0i32 { return ch }
+    let idx = tone - 1i32
+    for row in TONE_VARIANTS {
+        if row.base == ch {
+            if idx >= 0i32 && idx < 5i32 { return row.variants[idx.to_u64()].clone() }
+        }
+    }
+    ch
+}
+
+/// Append `ch`, or base plus every variant when tone == `all` (6).
+pub fn push_toned(mut out: Vec<str>, ch: str, tone: i32) {
+    if tone == TONE_ALL {
+        out.push(ch.clone())
+        for row in TONE_VARIANTS {
+            if row.base == ch {
+                for v in row.variants {
+                    out.push(v.clone())
+                }
+                break
+            }
+        }
+    } else {
+        out.push(apply_tone(ch.clone(), tone))
+    }
+}
+
+pub fn category_items(cat: u8, tone: i32, recents: Vec<str>) -> Vec<str> {
+    let out = Vec.new<str>()
+    if cat == CAT_RECENTS {
+        for ch in recents { out.push(ch.clone()) }
+        return out
+    }
+    let i: u64 = 0u64
+    while i < EMOJIS.len() {
+        if EMOJIS[i].cat == cat {
+            push_toned(mut out, EMOJIS[i].ch, tone)
+        }
+        i += 1u64
+    }
+    out
+}
+
+pub fn contains(haystack: str, needle: str) -> bool {
+    if needle.is_empty() { return true }
+    std.text.find_sub_in(haystack, 0u64, haystack.len(), needle) is .Some(_)
+}
+
+/// Search ranking: exact name (0), name prefix (1), name substring (2),
+/// keyword prefix (3), keyword substring (4); stable order by index on ties.
+pub fn search_indices(query: str) -> Vec<u64> {
+    let ql = std.text.lower(query)
+    let scored: Vec<(u8, u64)> = []
+    let i: u64 = 0u64
+    while i < EMOJIS.len() {
+        let e = EMOJIS[i]
+        let score: Option<u8> = if e.name == ql {
+            .Some(0u8)
+        } else if e.name.starts_with(ql) {
+            .Some(1u8)
+        } else if contains(e.name, ql) {
+            .Some(2u8)
+        } else {
+            let best: Option<u8> = .None
+            for kw in e.keywords.split_whitespace() {
+                if kw.starts_with(ql) {
+                    best = .Some(3u8)
+                    break
+                }
+                if contains(kw, ql) {
+                    best = .Some(4u8)
+                }
+            }
+            best
+        }
+        match score {
+            .Some(s) => scored.push((s, i))
+            .None => ()
+        }
+        i += 1u64
+    }
+    scored.sort_by { a, b =>
+        if a.0 != b.0 {
+            if a.0 < b.0 { std.Ordering.Less } else { std.Ordering.Greater }
+        } else if a.1 < b.1 {
+            std.Ordering.Less
+        } else if a.1 > b.1 {
+            std.Ordering.Greater
+        } else {
+            std.Ordering.Equal
+        }
+    }
+    let out = Vec.new<u64>()
+    for pair in scored { out.push(pair.1) }
+    out
+}
+
+pub fn search_items(query: str, tone: i32) -> Vec<str> {
+    let out = Vec.new<str>()
+    for idx in search_indices(query) {
+        push_toned(mut out, EMOJIS[idx].ch, tone)
+    }
+    out
+}
+
+test "catalog has expected shape" {
+    assert EMOJIS.len() == 1920u64
+    assert TONE_VARIANTS.len() == 332u64
+    assert EMOJIS[0u64].ch == "😀"
+    assert EMOJIS[0u64].cat == 1u8
+    assert TONE_VARIANTS[0u64].variants.len() == 5u64
+}
+
+test "search ranks exact name first" {
+    let hits = search_indices("grinning face")
+    assert hits.len() > 0u64
+    assert EMOJIS[hits[0u64]].name == "grinning face"
+    let fire = search_indices("fire")
+    assert fire.len() > 4u64
+    let has_flame = false
+    for idx in fire {
+        if EMOJIS[idx].ch == "🔥" { has_flame = true }
+    }
+    assert has_flame
+}
+
+test "skin tone default all and variants" {
+    assert apply_tone("👍", 0i32) == "👍"
+    assert apply_tone("👍", 1i32) == "👍🏻"
+    assert apply_tone("👍", 5i32) == "👍🏿"
+    assert apply_tone("😀", 3i32) == "😀"
+    let all = Vec.new<str>()
+    push_toned(mut all, "👍", TONE_ALL)
+    assert all.len() == 6u64
+    assert all[0u64] == "👍"
+    assert all[5u64] == "👍🏿"
+    let plain = Vec.new<str>()
+    push_toned(mut plain, "😀", TONE_ALL)
+    assert plain.len() == 1u64
+}
+
+test "category items and window geometry" {
+    assert window_width_for_columns(5i32) == 333i32
+    assert window_width_for_columns(9i32) == 573i32
+    assert clamp_columns(2i32) == 5i32
+    assert clamp_columns(99i32) == 15i32
+    assert CATEGORY_NAMES[0u64] == "Recents"
+    assert CATEGORY_NAMES.len() == 10u64
+    let rec = category_items(CAT_RECENTS, 0i32, ["😀", "🐶"])
+    assert rec.len() == 2u64
+    assert rec[0u64] == "😀"
+}
