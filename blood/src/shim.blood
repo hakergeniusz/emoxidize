@@ -6,6 +6,7 @@ pub extern service Emo {
     fn app_new(app_id: std.ffi.CStr, flags: i32, activate_slot: u32) -> u64 = "blood_emo_app_new"
     fn app_register(app: u64, service: i32) -> i32 = "blood_emo_app_register"
     fn app_activate(app: u64) = "blood_emo_app_activate"
+    fn app_quit(app: u64) = "blood_emo_app_quit"
     fn unref(w: u64) = "blood_emo_unref"
 
     fn settings_new(schema: std.ffi.CStr) -> u64 = "blood_emo_settings_new"
@@ -45,6 +46,7 @@ pub extern service Emo {
     fn label_set_ellipsize(lbl: u64, mode: i32) = "blood_emo_label_set_ellipsize"
 
     fn window_new(app: u64, title: std.ffi.CStr, w: i32, h: i32, close_slot: u32) -> u64 = "blood_emo_window_new"
+    fn window_set_title(win: u64, title: std.ffi.CStr) = "blood_emo_window_set_title"
     fn window_set_default_size(win: u64, w: i32, h: i32) = "blood_emo_window_set_default_size"
     fn window_present(win: u64) = "blood_emo_window_present"
     fn window_close(win: u64) = "blood_emo_window_close"
@@ -56,6 +58,7 @@ pub extern service Emo {
     fn header_bar_pack_start(bar: u64, child: u64) = "blood_emo_header_bar_pack_start"
     fn header_bar_pack_end(bar: u64, child: u64) = "blood_emo_header_bar_pack_end"
     fn header_bar_set_title_widget(bar: u64, child: u64) = "blood_emo_header_bar_set_title_widget"
+    fn header_bar_set_show_title_buttons(bar: u64, show: i32) = "blood_emo_header_bar_set_show_title_buttons"
 
     fn box_new(vertical: i32, spacing: i32) -> u64 = "blood_emo_box_new"
     fn box_append(b: u64, child: u64) = "blood_emo_box_append"
@@ -83,6 +86,7 @@ pub extern service Emo {
 
     fn adw_window_new(parent: u64, w: i32, h: i32, key_slot: u32) -> u64 = "blood_emo_adw_window_new"
     fn prefs_connect_key(win: u64, slot: u32) = "blood_emo_prefs_connect_key"
+    fn prefs_set_child(win: u64, child: u64) = "blood_emo_prefs_set_child"
     fn prefs_group_new() -> u64 = "blood_emo_prefs_group_new"
     fn prefs_group_add(group: u64, row: u64) = "blood_emo_prefs_group_add"
     fn action_row_new(title: std.ffi.CStr, subtitle: std.ffi.CStr) -> u64 = "blood_emo_action_row_new"
@@ -174,6 +178,7 @@ pub fn app_register(app: u64, service: bool) -> i32 needs { Emo } {
     Emo.app_register(app, if service { 1i32 } else { 0i32 })
 }
 pub fn app_activate(app: u64) needs { Emo } { Emo.app_activate(app) }
+pub fn app_quit(app: u64) needs { Emo } { Emo.app_quit(app) }
 pub fn unref(w: u64) needs { Emo } { Emo.unref(w) }
 
 pub fn bridge_init(slot: u32) needs { Emo } { Emo.bridge_init(slot) }
@@ -238,6 +243,9 @@ pub fn label_set_ellipsize(lbl: u64, mode: i32) needs { Emo } { Emo.label_set_el
 pub fn window_new(app: u64, title: str, w: i32, h: i32, close_slot: u32) -> u64 needs { Emo } {
     provide { std.mem.Arena } { Emo.window_new(app, to_cstr(title), w, h, close_slot) }
 }
+pub fn window_set_title(win: u64, title: str) needs { Emo } {
+    provide { std.mem.Arena } { Emo.window_set_title(win, to_cstr(title)) }
+}
 pub fn window_set_default_size(win: u64, w: i32, h: i32) needs { Emo } {
     Emo.window_set_default_size(win, w, h)
 }
@@ -250,6 +258,9 @@ pub fn window_connect_key(win: u64, slot: u32) needs { Emo } { Emo.window_connec
 pub fn header_bar_new() -> u64 needs { Emo } { Emo.header_bar_new() }
 pub fn header_bar_pack_start(bar: u64, child: u64) needs { Emo } { Emo.header_bar_pack_start(bar, child) }
 pub fn header_bar_pack_end(bar: u64, child: u64) needs { Emo } { Emo.header_bar_pack_end(bar, child) }
+pub fn header_bar_set_show_title_buttons(bar: u64, show: bool) needs { Emo } {
+    Emo.header_bar_set_show_title_buttons(bar, if show { 1i32 } else { 0i32 })
+}
 pub fn header_bar_set_title_widget(bar: u64, child: u64) needs { Emo } {
     Emo.header_bar_set_title_widget(bar, child)
 }
@@ -306,6 +317,7 @@ pub fn adw_window_new(parent: u64, w: i32, h: i32, key_slot: u32) -> u64 needs {
     Emo.adw_window_new(parent, w, h, key_slot)
 }
 pub fn prefs_connect_key(win: u64, slot: u32) needs { Emo } { Emo.prefs_connect_key(win, slot) }
+pub fn prefs_set_child(win: u64, child: u64) needs { Emo } { Emo.prefs_set_child(win, child) }
 pub fn prefs_group_new() -> u64 needs { Emo } { Emo.prefs_group_new() }
 pub fn prefs_group_add(group: u64, row: u64) needs { Emo } { Emo.prefs_group_add(group, row) }
 pub fn action_row_new(title: str, subtitle: str) -> u64 needs { Emo } {

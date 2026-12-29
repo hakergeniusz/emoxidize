@@ -62,6 +62,7 @@ extern gpointer adw_application_new(const char *application_id, gint flags);
 extern gboolean g_application_register(gpointer application, gpointer cancellable, GError **error);
 extern void g_application_hold(gpointer application);
 extern void g_application_activate(gpointer application);
+extern void g_application_quit(gpointer application);
 extern gboolean g_application_get_is_remote(gpointer application);
 extern gpointer g_settings_new(const char *schema_id);
 extern gboolean g_settings_get_boolean(gpointer settings, const char *key);
@@ -122,6 +123,7 @@ extern gpointer gtk_header_bar_new(void);
 extern void gtk_header_bar_pack_start(gpointer bar, gpointer child);
 extern void gtk_header_bar_pack_end(gpointer bar, gpointer child);
 extern void gtk_header_bar_set_title_widget(gpointer bar, gpointer child);
+extern void gtk_header_bar_set_show_title_buttons(gpointer bar, gboolean setting);
 extern gpointer gtk_box_new(gint orientation, gint spacing);
 extern void gtk_box_append(gpointer box, gpointer child);
 extern void gtk_box_set_homogeneous(gpointer box, gboolean homogeneous);
@@ -182,6 +184,8 @@ extern void gtk_style_context_add_provider_for_display(gpointer display, gpointe
 
 /* Libadwaita 1.x */
 extern gpointer adw_application_window_new(gpointer app);
+extern void adw_application_window_set_content(gpointer self, gpointer content);
+extern void adw_window_set_content(gpointer self, gpointer content);
 extern gpointer adw_window_new(void);
 extern gpointer adw_preferences_group_new(void);
 extern void adw_preferences_group_add(gpointer group, gpointer row);
@@ -277,7 +281,10 @@ int32_t blood_emo_app_register(uint64_t app_raw, int32_t service) {
     gboolean ok = g_application_register(app, NULL, &err);
     if (err) g_error_free(err);
     if (!ok) return -1;
-    if (g_application_get_is_remote(app)) return 1;
+    if (g_application_get_is_remote(app)) {
+        g_application_activate(app);
+        return 1;
+    }
     g_application_hold(app);
     if (!service) g_application_activate(app);
     return 0;
@@ -285,6 +292,10 @@ int32_t blood_emo_app_register(uint64_t app_raw, int32_t service) {
 
 void blood_emo_app_activate(uint64_t app_raw) {
     if (app_raw) g_application_activate((gpointer)(uintptr_t)app_raw);
+}
+
+void blood_emo_app_quit(uint64_t app_raw) {
+    if (app_raw) g_application_quit((gpointer)(uintptr_t)app_raw);
 }
 
 void blood_emo_unref(uint64_t raw) {
@@ -676,6 +687,10 @@ static gboolean on_close_request(gpointer win, gpointer user_data) {
     return 1; /* stop other handlers */
 }
 
+void blood_emo_window_set_title(uint64_t win, const char *title) {
+    if (win && title) gtk_window_set_title((gpointer)(uintptr_t)win, title);
+}
+
 void blood_emo_window_set_default_size(uint64_t win, int32_t w, int32_t h) {
     if (win) gtk_window_set_default_size((gpointer)(uintptr_t)win, w, h);
 }
@@ -691,7 +706,13 @@ void blood_emo_window_close(uint64_t win) {
 void blood_emo_window_set_child(uint64_t win, uint64_t child) {
     if (!win || !child) return;
     g_object_ref((gpointer)(uintptr_t)child);
-    gtk_window_set_child((gpointer)(uintptr_t)win, (gpointer)(uintptr_t)child);
+    adw_application_window_set_content((gpointer)(uintptr_t)win, (gpointer)(uintptr_t)child);
+}
+
+void blood_emo_prefs_set_child(uint64_t win, uint64_t child) {
+    if (!win || !child) return;
+    g_object_ref((gpointer)(uintptr_t)child);
+    adw_window_set_content((gpointer)(uintptr_t)win, (gpointer)(uintptr_t)child);
 }
 
 void blood_emo_window_set_titlebar(uint64_t win, uint64_t bar) {
@@ -714,6 +735,10 @@ void blood_emo_header_bar_pack_end(uint64_t bar, uint64_t child) {
     if (!bar || !child) return;
     g_object_ref((gpointer)(uintptr_t)child);
     gtk_header_bar_pack_end((gpointer)(uintptr_t)bar, (gpointer)(uintptr_t)child);
+}
+
+void blood_emo_header_bar_set_show_title_buttons(uint64_t bar, int32_t show) {
+    if (bar) gtk_header_bar_set_show_title_buttons((gpointer)(uintptr_t)bar, show != 0);
 }
 
 void blood_emo_header_bar_set_title_widget(uint64_t bar, uint64_t child) {
@@ -750,7 +775,7 @@ static void on_button_clicked(gpointer btn, gpointer user_data) {
 
 uint64_t blood_emo_button_new(const char *label, const char *icon,
                               uint32_t slot, int32_t data) {
-    gpointer btn = icon ? gtk_button_new_from_icon_name(icon)
+    gpointer btn = (icon && *icon) ? gtk_button_new_from_icon_name(icon)
                         : gtk_button_new_with_label(label ? label : "");
     if (!btn) return 0;
     g_object_ref_sink(btn);
@@ -803,7 +828,7 @@ uint64_t blood_emo_search_entry_new(const char *placeholder, uint32_t changed_sl
     g_object_ref_sink(ed);
     if (placeholder) gtk_search_entry_set_placeholder_text(ed, placeholder);
     gtk_widget_set_size_request(ed, -1, -1);
-    g_object_set(ed, "width-chars", 18, "hexpand", 1, "valign", 2, NULL);
+    g_object_set(ed, "width-chars", 15, "hexpand", 1, "valign", 2, NULL);
     (void)g_signal_connect_data(ed, "search-changed", (GCallback)on_search_changed,
         (gpointer)(uintptr_t)changed_slot, NULL, 0);
     (void)g_signal_connect_data(ed, "activate", (GCallback)on_entry_activate,
@@ -860,7 +885,7 @@ uint64_t blood_emo_flow_new(void) {
     gtk_widget_set_margin_bottom(flow, 8);
     gtk_widget_set_margin_start(flow, 8);
     gtk_widget_set_margin_end(flow, 8);
-    gtk_widget_set_halign(flow, 2 /* CENTER */);
+    gtk_widget_set_halign(flow, 3 /* CENTER */);
     gtk_widget_set_valign(flow, 1 /* START */);
     return (uint64_t)(uintptr_t)flow;
 }
@@ -1064,10 +1089,8 @@ int32_t blood_emo_css_apply(const char *css) {
     if (!display) return 0;
     gpointer provider = gtk_css_provider_new();
     if (!provider) return 0;
-    gboolean ok = gtk_css_provider_load_from_string(provider, css);
-    if (ok) {
-        gtk_style_context_add_provider_for_display(display, provider, 2u);
-    }
+    gtk_css_provider_load_from_string(provider, css);
+    gtk_style_context_add_provider_for_display(display, provider, 600u);
     g_object_unref(provider);
-    return ok ? 1 : 0;
+    return 1;
 }
