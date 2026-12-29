@@ -171,16 +171,6 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
                     v.pill("Clear", .ClearQuery)
                 }
             }
-            v.hbox("category_row", 2i32) { mut v =>
-                let i: u64 = 0u64
-                while i < 10u64 {
-                    let cat = i.to_u8()
-                    v.toggle_button("cat_${i}", CATEGORY_GLYPHS[i], s.category == cat && s.query.is_empty(),
-                        { _ => .SelectCategory { cat } })
-                    v.css("compact")
-                    i += 1u64
-                }
-            }
             v.divider()
             v.scroll("grid_scroll") { mut v =>
                 if s.items.is_empty() {
@@ -201,6 +191,7 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
                                     let ch = s.items[idx].clone()
                                     v.button("emoji_${idx}", ch.clone(), .Pick { ch: ch.clone() })
                                     v.css("emoji-btn")
+                                    v.hexpand(true)
                                     idx += 1u64
                                     col += 1u64
                                 }
@@ -212,7 +203,17 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
                     v.hexpand(true)
                 }
             }
-            v.expand(.Both)
+            v.hbox("category_row", 2i32) { mut v =>
+                let i: u64 = 0u64
+                while i < 10u64 {
+                    let cat = i.to_u8()
+                    v.toggle_button("cat_${i}", CATEGORY_GLYPHS[i], s.category == cat && s.query.is_empty(),
+                        { _ => .SelectCategory { cat } })
+                    v.css("compact")
+                    v.hexpand(true)
+                    i += 1u64
+                }
+            }
         }
         v.margin_all(8i32)
     }
@@ -329,7 +330,7 @@ pub fn main() -> u8 needs { std.sys.Host } fails { gobject.GError } {
             title: "Emoxidize",
             width: 333i32,
             height: 400i32,
-            css: "button.compact { padding: 3px 4px; min-width: 0; min-height: 0; font-size: 14px; } button.emoji-btn { padding: 0; min-width: 38px; min-height: 38px; font-size: 22px; }",
+            css: "button.compact { padding: 3px 4px; min-width: 0; min-height: 0; font-size: 14px; } button.emoji-btn { padding: 0; min-width: 48px; min-height: 44px; font-size: 26px; }",
         }
         adw.app.launch_with(cfg, st, draw, on)?
     }
