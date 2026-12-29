@@ -1227,7 +1227,7 @@ void blood_emo_show_about(uint64_t parent, const char *app_name, const char *ico
         gtk_window_set_hide_on_close(g_about_window, 1);
         adw_about_window_set_application_name(g_about_window, app_name ? app_name : "Emoxidize");
         adw_about_window_set_application_icon(g_about_window,
-            icon ? icon : "io.github.hakergeniusz.Emoxidize-blood");
+            icon ? icon : "io.github.hakergeniusz.Emoxidize");
         adw_about_window_set_version(g_about_window, version ? version : "1.0.0");
         adw_about_window_set_comments(g_about_window, comments ? comments : "");
         adw_about_window_set_developer_name(g_about_window, developer ? developer : "hakergeniusz");

@@ -1,5 +1,7 @@
 /target
 /data/gschemas.compiled
+/blood/data/gschemas.compiled
+/blood/emoxidize
 /tools/emoji-test.txt
 /tools/annotations-en.json
 # The reference build tree of the observed application — clean-room evidence,

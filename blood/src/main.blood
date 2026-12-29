@@ -5,7 +5,7 @@
 namespace emoxidize
 
 const SCHEMA_ID: str = "io.github.hakergeniusz.Emoxidize"
-const BLOOD_APP_ID: str = "io.github.hakergeniusz.Emoxidize-blood"
+const BLOOD_APP_ID: str = "io.github.hakergeniusz.Emoxidize"
 const APP_VERSION: str = "1.0.0"
 const WEBSITE_URL: str = "https://github.com/hakergeniusz/emoxidize"
 const ISSUE_URL: str = "https://github.com/hakergeniusz/emoxidize/issues"
