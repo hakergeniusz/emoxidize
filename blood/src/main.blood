@@ -177,6 +177,7 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
                     let cat = i.to_u8()
                     v.toggle_button("cat_${i}", CATEGORY_GLYPHS[i], s.category == cat && s.query.is_empty(),
                         { _ => .SelectCategory { cat } })
+                    v.css("compact")
                     i += 1u64
                 }
             }
@@ -189,24 +190,26 @@ pub fn draw(s: State, mut v: adw.app.View<Msg>) {
                         description: "Try another name or keyword.",
                     })
                 } else {
-                    let cols = clamp_columns(s.columns).to_u64()
-                    let idx: u64 = 0u64
-                    let row: u64 = 0u64
-                    while idx < s.items.len() {
-                        v.hbox("grid_row_${row}", 2i32) { mut v =>
-                            let col: u64 = 0u64
-                            while col < cols && idx < s.items.len() {
-                                let ch = s.items[idx].clone()
-                                v.button("emoji_${idx}", ch.clone(), .Pick { ch: ch.clone() })
-                                v.css("flat")
-                                v.size_request(40i32, 40i32)
-                                idx += 1u64
-                                col += 1u64
+                    v.vbox("grid_inner", 2i32) { mut v =>
+                        let cols = clamp_columns(s.columns).to_u64()
+                        let idx: u64 = 0u64
+                        let row: u64 = 0u64
+                        while idx < s.items.len() {
+                            v.hbox("grid_row_${row}", 2i32) { mut v =>
+                                let col: u64 = 0u64
+                                while col < cols && idx < s.items.len() {
+                                    let ch = s.items[idx].clone()
+                                    v.button("emoji_${idx}", ch.clone(), .Pick { ch: ch.clone() })
+                                    v.css("emoji-btn")
+                                    idx += 1u64
+                                    col += 1u64
+                                }
                             }
+                            v.hexpand(true)
+                            row += 1u64
                         }
-                        v.hexpand(true)
-                        row += 1u64
                     }
+                    v.hexpand(true)
                 }
             }
             v.expand(.Both)
@@ -324,8 +327,9 @@ pub fn main() -> u8 needs { std.sys.Host } fails { gobject.GError } {
         let cfg = adw.app.RunConfig {
             app_id: BLOOD_APP_ID,
             title: "Emoxidize",
-            width: 360i32,
-            height: 480i32,
+            width: 333i32,
+            height: 400i32,
+            css: "button.compact { padding: 3px 4px; min-width: 0; min-height: 0; font-size: 14px; } button.emoji-btn { padding: 0; min-width: 38px; min-height: 38px; font-size: 22px; }",
         }
         adw.app.launch_with(cfg, st, draw, on)?
     }
