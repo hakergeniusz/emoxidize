@@ -104,6 +104,16 @@ pub extern service Emo {
     fn dropdown_set_selected(dd: u64, pos: u32) = "blood_emo_dropdown_set_selected"
     fn link_button_new(uri: std.ffi.CStr, label: std.ffi.CStr) -> u64 = "blood_emo_link_button_new"
     fn css_apply(css: std.ffi.CStr) -> i32 = "blood_emo_css_apply"
+    fn menu_button_new(win: u64, tooltip: std.ffi.CStr, settings_label: std.ffi.CStr,
+                       theme_label: std.ffi.CStr, system_label: std.ffi.CStr,
+                       light_label: std.ffi.CStr, dark_label: std.ffi.CStr,
+                       about_label: std.ffi.CStr, slot: u32) -> u64 = "blood_emo_menu_button_new"
+    fn show_about(parent: u64, app_name: std.ffi.CStr, icon: std.ffi.CStr,
+                  version: std.ffi.CStr, comments: std.ffi.CStr,
+                  developer: std.ffi.CStr, copyright: std.ffi.CStr,
+                  website: std.ffi.CStr, issue_url: std.ffi.CStr,
+                  release_notes: std.ffi.CStr, license_text: std.ffi.CStr) = "blood_emo_show_about"
+    fn set_theme(theme: i32) = "blood_emo_set_theme"
 }
 
 priv fn to_cstr(s: str) -> std.ffi.CStr needs { std.mem.Arena } {
@@ -359,3 +369,26 @@ pub fn link_button_new(uri: str, label: str) -> u64 needs { Emo } {
 pub fn css_apply(css: str) -> bool needs { Emo } {
     provide { std.mem.Arena } { Emo.css_apply(to_cstr(css)) != 0i32 }
 }
+
+pub fn menu_button_new(win: u64, tooltip: str, settings_label: str, theme_label: str,
+                       system_label: str, light_label: str, dark_label: str,
+                       about_label: str, slot: u32) -> u64 needs { Emo } {
+    provide { std.mem.Arena } {
+        Emo.menu_button_new(win, to_cstr(tooltip), to_cstr(settings_label),
+            to_cstr(theme_label), to_cstr(system_label), to_cstr(light_label),
+            to_cstr(dark_label), to_cstr(about_label), slot)
+    }
+}
+
+pub fn show_about(parent: u64, app_name: str, icon: str, version: str, comments: str,
+                  developer: str, copyright: str, website: str, issue_url: str,
+                  release_notes: str, license_text: str) needs { Emo } {
+    provide { std.mem.Arena } {
+        Emo.show_about(parent, to_cstr(app_name), to_cstr(icon), to_cstr(version),
+            to_cstr(comments), to_cstr(developer), to_cstr(copyright),
+            to_cstr(website), to_cstr(issue_url), to_cstr(release_notes),
+            to_cstr(license_text))
+    }
+}
+
+pub fn set_theme(theme: i32) needs { Emo } { Emo.set_theme(theme) }

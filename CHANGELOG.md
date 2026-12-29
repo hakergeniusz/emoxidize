@@ -4,6 +4,21 @@ All notable changes to Emoxidize are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 follows [Semantic Versioning](https://semver.org/).
 
+## [1.0.0] — 2026-12-29
+
+Native Blood rewrite replaces the Rust implementation.
+
+### Added
+- Right-side hamburger menu next to Close with Settings, Theme (System / Light /
+  Dark via AdwStyleManager) and a native GNOME About window.
+- New `theme` GSettings key with live application.
+- Single-file Flatpak bundle release for `io.github.hakergeniusz.Emoxidize`.
+
+### Changed
+- The Blood implementation under `blood/` is now the main Emoxidize app and
+  uses the original `io.github.hakergeniusz.Emoxidize` app ID, desktop file
+  and schema; the Rust/Cargo implementation was removed.
+
 ## [1.0.0-beta.1] — 2026-11-02
 
 First public beta.

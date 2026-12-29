@@ -5,7 +5,12 @@
 namespace emoxidize
 
 const SCHEMA_ID: str = "io.github.hakergeniusz.Emoxidize"
-const BLOOD_APP_ID: str = "io.github.hakergeniusz.Emoxidize-blood"
+const BLOOD_APP_ID: str = "io.github.hakergeniusz.Emoxidize"
+const APP_VERSION: str = "1.0.0"
+const WEBSITE_URL: str = "https://github.com/hakergeniusz/emoxidize"
+const ISSUE_URL: str = "https://github.com/hakergeniusz/emoxidize/issues"
+const ABOUT_RELEASE_NOTES: str = "<p>Emoji picker rewritten in Blood: live search, skin tones, multi-emoji mode, GNOME Shell paste bridge, theme selector and a native GNOME About page.</p>"
+const ABOUT_LICENSE: str = "MITNC-1.0 (MIT + NO CLAUDE)\n\nOriginal MIT notices preserved in NOTICE and LICENSES/."
 
 const KEY_ESCAPE: i64 = 0xff1bi64
 const KEY_UP: i64 = 0xff52i64
@@ -16,7 +21,7 @@ const KEY_W: i64 = 0x77i64
 
 const SLOT_APP_ACTIVATE: u32 = 1u32
 const SLOT_WINDOW_CLOSE: u32 = 2u32
-const SLOT_GEAR: u32 = 3u32
+const SLOT_MENU: u32 = 3u32
 const SLOT_CLOSE: u32 = 4u32
 const SLOT_SEARCH_CHANGED: u32 = 5u32
 const SLOT_SEARCH_ACTIVATE: u32 = 6u32
@@ -67,6 +72,7 @@ pub struct Picker {
     pub multi_emoji: bool = false
     pub paste_on_select: bool = false
     pub run_in_background: bool = false
+    pub theme: i32 = 0i32
     pub prefs_win: u64 = 0u64
     pub pref_paste_sw: u64 = 0u64
     pub pref_badge: u64 = 0u64
@@ -150,6 +156,10 @@ priv fn picker_category_items(p: Picker, cat: u8) -> Vec<str> {
     category_items(cat, p.tone, Vec.new<str>())
 }
 
+priv fn clamp_theme(theme: i32) -> i32 {
+    if theme < 0i32 { 0i32 } else if theme > 2i32 { 2i32 } else { theme }
+}
+
 priv fn load_settings(mut p: Picker) needs { Emo } {
     p.columns = clamp_columns(st_int(p, "columns"))
     p.tone = st_tone(p)
@@ -157,6 +167,8 @@ priv fn load_settings(mut p: Picker) needs { Emo } {
     p.multi_emoji = st_bool(p, "multi-emoji")
     p.paste_on_select = st_bool(p, "paste-on-select")
     p.run_in_background = st_bool(p, "run-in-background")
+    p.theme = clamp_theme(st_int(p, "theme"))
+    set_theme(p.theme)
 }
 
 priv fn update_pill(p: Picker) needs { Emo } {
@@ -546,6 +558,9 @@ priv fn apply_setting(mut p: Picker, key: str) needs { Emo, gobject.Sys, std.sys
     } else if key == "paste-on-select" {
         p.paste_on_select = st_bool(p, "paste-on-select")
         sync_prefs(p)
+    } else if key == "theme" {
+        p.theme = clamp_theme(st_int(p, "theme"))
+        set_theme(p.theme)
     } else if key == "recents" {
         let incoming = st_strings(p, "recents")
         let clean = sanitize(incoming)
@@ -601,8 +616,25 @@ priv fn process_event(mut p: Picker, ev: gobject.RawEvent, text: str)
     } else if ev.kind == gobject.EV_CLOSE_REQUEST && ev.slot == SLOT_WINDOW_CLOSE {
         dismiss(mut p)
     } else if ev.kind == gobject.EV_CLICKED {
-        if ev.slot == SLOT_GEAR {
-            open_prefs(mut p)
+        if ev.slot == SLOT_MENU {
+            let id = ev.a.to_i32()
+            if id == 0i32 {
+                open_prefs(mut p)
+            } else if id == 1i32 {
+                p.theme = 0i32
+                set_int_setting(p, "theme", 0i32)
+                set_theme(0i32)
+            } else if id == 2i32 {
+                p.theme = 1i32
+                set_int_setting(p, "theme", 1i32)
+                set_theme(1i32)
+            } else if id == 3i32 {
+                p.theme = 2i32
+                set_int_setting(p, "theme", 2i32)
+                set_theme(2i32)
+            } else if id == 4i32 {
+                open_about(p)
+            }
         } else if ev.slot == SLOT_CLOSE {
             dismiss(mut p)
         } else if ev.slot == SLOT_CATEGORY {
@@ -673,6 +705,12 @@ priv fn process_event(mut p: Picker, ev: gobject.RawEvent, text: str)
     }
 }
 
+priv fn open_about(p: Picker) needs { Emo } {
+    show_about(p.win, "Emoxidize", BLOOD_APP_ID, APP_VERSION,
+        tr(p.lang, "Single-instance emoji picker"), "hakergeniusz", "© 2026 hakergeniusz",
+        WEBSITE_URL, ISSUE_URL, ABOUT_RELEASE_NOTES, ABOUT_LICENSE)
+}
+
 priv fn build_picker(mut p: Picker, app: u64) -> bool
     needs { Emo, gobject.Sys, std.sys.Env, std.sys.Fs } {
     p.app = app
@@ -692,16 +730,18 @@ priv fn build_picker(mut p: Picker, app: u64) -> bool
 
     let header = header_bar_new()
     header_bar_set_show_title_buttons(header, false)
-    let gear = button_new("", "preferences-system-symbolic", SLOT_GEAR, 0i32)
-    widget_add_css_class(gear, "flat")
-    widget_add_css_class(gear, "circular")
-    widget_set_tooltip(gear, tr(p.lang, "Preferences"))
-    header_bar_pack_start(header, gear)
+    let menu = menu_button_new(p.win, tr(p.lang, "Main menu"),
+        tr(p.lang, "Settings"), tr(p.lang, "Theme"), tr(p.lang, "System"),
+        tr(p.lang, "Light"), tr(p.lang, "Dark"), tr(p.lang, "About Emoxidize"),
+        SLOT_MENU)
+    widget_add_css_class(menu, "flat")
+    widget_add_css_class(menu, "circular")
     let close = button_new("", "window-close-symbolic", SLOT_CLOSE, 0i32)
     widget_add_css_class(close, "flat")
     widget_add_css_class(close, "circular")
     widget_set_tooltip(close, tr(p.lang, "Close"))
     header_bar_pack_end(header, close)
+    header_bar_pack_end(header, menu)
     let entry = search_entry_new(tr(p.lang, "Search emojis..."), SLOT_SEARCH_CHANGED,
         SLOT_SEARCH_ACTIVATE, SLOT_ENTRY_KEY)
     header_bar_set_title_widget(header, entry)
@@ -752,7 +792,7 @@ priv fn build_picker(mut p: Picker, app: u64) -> bool
 priv fn connect_settings(p: Picker) needs { Emo } {
     match p.settings {
         .Some(st) => {
-            let keys = ["columns", "skin-tone", "multi-emoji", "timeout-ms", "run-in-background", "paste-on-select", "recents"]
+            let keys = ["columns", "skin-tone", "multi-emoji", "timeout-ms", "run-in-background", "paste-on-select", "theme", "recents"]
             for key in keys {
                 let _ = Settings.connect_changed(st, key, SLOT_SETTINGS)
             }

@@ -1,19 +1,20 @@
 # Emoxidize
 
-**Emoxidize — Blood rewrite beta fork of the clean-room Emojify emoji picker, specified in `SPEC.md`. Beta Flatpak app ID `io.github.hakergeniusz.Emoxidize-blood`. The original MIT-licensed Rust implementation and the Blood rewrite live side by side in this repository; the Blood fork is licensed under MITNC-1.0.**
+**Emoxidize — a single-instance GTK4/libadwaita emoji picker, implemented in Blood 0.0.26 with `blood-gtk` and specified in `SPEC.md`. The Blood implementation replaces the archived Rust original and uses the `io.github.hakergeniusz.Emoxidize` app ID; it is licensed under MITNC-1.0.**
 
-Emoxidize is a single-instance GTK4/libadwaita emoji picker. The original app was
-written in Rust; the beta Blood fork under `blood/` is written in Blood 0.0.26
-using `blood-gtk` and implements the behaviour documented in [SPEC.md](SPEC.md)
-(§3–§11), including the GNOME Shell paste bridge.
+Emoxidize is a single-instance GTK4/libadwaita emoji picker implemented in
+Blood 0.0.26 using `blood-gtk`. It implements the behaviour documented in
+[SPEC.md](SPEC.md) (§3–§11), including the GNOME Shell paste bridge.
 
-![icon](blood/data/icons/hicolor/128x128/apps/io.github.hakergeniusz.Emoxidize-blood.png)
+![icon](blood/data/icons/hicolor/128x128/apps/io.github.hakergeniusz.Emoxidize.png)
 
 ## Features
 
 - **Picker window** (default 333×400 at 5 columns; width ≈ 60·columns + 33):
-  top bar with settings gear, live search entry (“Search emojis...”, built-in
-  clear button) and close button; scrollable emoji grid with an accent-coloured
+  top bar with live search entry (“Search emojis...”, built-in clear button)
+  and a right-side hamburger menu next to the close button (Settings, Theme
+  with System/Light/Dark, and About Emoxidize using the native GNOME about
+  window); scrollable emoji grid with an accent-coloured
   focus ring; bottom category bar with ten tabs — 🕘 Recents, 😀 Smileys,
   ✋ People, 🐶 Animals, 🍎 Food, ✈️ Travel, ⚽ Activities, 💡 Objects,
   ❤️ Symbols, 🏁 Flags — the active tab highlighted with an accent pill.
@@ -33,9 +34,9 @@ using `blood-gtk` and implements the behaviour documented in [SPEC.md](SPEC.md)
 - **GSettings** schema `io.github.hakergeniusz.Emoxidize`:
   `run-in-background`, `columns` (5–15, default 5), `skin-tone` enum
   (default/light/medium-light/medium/medium-dark/dark/**all**),
-  `paste-on-select`, `multi-emoji`, `timeout-ms` (0–1000) and an internal
-  `recents` mirror. All keys apply live (external writes via `gsettings set`
-  are picked up while running).
+  `paste-on-select`, `multi-emoji`, `timeout-ms` (0–1000), `theme` (0 system /
+  1 light / 2 dark) and an internal `recents` mirror. All keys apply live
+  (external writes via `gsettings set` are picked up while running).
 - **Recents**: most-recent-first, de-duplicated, capped at 40 entries,
   persisted in `$XDG_DATA_HOME/emoxidize/recents.txt`.
 - **Preferences window** (600×770): Extension section (paste-automatically
@@ -103,8 +104,7 @@ positional arguments are ignored. Without a display every invocation prints
 
 ## Building and running
 
-The Blood beta fork lives in `blood/` and is built with Blood 0.0.26 and Clang
-18+:
+Emoxidize is built with Blood 0.0.26 and Clang 18+:
 
 ```sh
 glib-compile-schemas blood/data/
@@ -116,51 +116,35 @@ blood build --release emoxidize.main -o emoxidize
 GSETTINGS_SCHEMA_DIR=$PWD/data ./emoxidize
 ```
 
-Its Flatpak beta manifest is
-`packaging/flatpak/io.github.hakergeniusz.Emoxidize-blood.json` (app ID
-`io.github.hakergeniusz.Emoxidize-blood`, branch `beta`).
-
-The original Rust implementation remains buildable with Rust (cargo), GTK4 ≥
-4.12, libadwaita ≥ 1.4 development packages, and `glib-compile-schemas`:
+The Flatpak manifest is `packaging/flatpak/io.github.hakergeniusz.Emoxidize.json`
+(app ID `io.github.hakergeniusz.Emoxidize`, branch `stable`):
 
 ```sh
-glib-compile-schemas data/          # produces data/gschemas.compiled
-cargo build
-GSETTINGS_SCHEMA_DIR=$PWD/data ./target/debug/emoxidize
-# or simply: GSETTINGS_SCHEMA_DIR=$PWD/data cargo run
+flatpak-builder --user --force-clean --state-dir=dist/fp-state \
+  --repo=dist/fp-repo dist/fp-build packaging/flatpak/io.github.hakergeniusz.Emoxidize.json
+flatpak build-bundle dist/fp-repo emoxidize-1.0.0-x86_64.flatpak io.github.hakergeniusz.Emoxidize stable
 ```
 
 ## Packages
 
-Prebuilt packages for **amd64/x86_64 and arm64/aarch64** are attached to the
-[release page](https://github.com/hakergeniusz/emoxidize/releases/tag/v1.0.0-beta.1):
-Debian `.deb`, Fedora `.rpm` (each with the `gnome-shell-extension-emoxidize`
-bridge package), the Arch `PKGBUILD` (works on both arches) and a Flatpak
-source bundle that builds on either architecture.
+Each release ships a single-file Flatpak bundle and a zip of the GNOME Shell
+paste bridge extension:
 
-To build from source instead:
+- `emoxidize-1.0.0-x86_64.flatpak` — install with
+  `flatpak install --user ./emoxidize-1.0.0-x86_64.flatpak`
+- `emoxidize-paste-bridge-v1.0.0.zip` — extract under
+  `~/.local/share/gnome-shell/extensions/` and enable with
+  `gnome-extensions enable emoxidize@hakergeniusz`
 
-| Target | Location | Build |
-|---|---|---|
-| Arch Linux | `packaging/arch/PKGBUILD` | `cd packaging/arch && makepkg -f` |
-| Debian/Ubuntu | `packaging/debian/` | copy to repo root → `dpkg-buildpackage -us -uc -b` (cross: `dpkg-buildpackage -us -uc -B -aarm64` with `libgtk-4-dev:arm64` installed) |
-| Fedora/RPM | `packaging/fedora/emoxidize.spec` | `rpmbuild -ba packaging/fedora/emoxidize.spec` (cross/prebuilt: `rpmbuild -ba --with prebuilt --target aarch64`) |
-| Flatpak | `packaging/flatpak/io.github.hakergeniusz.Emoxidize.json` | `packaging/flatpak/generate-sources.sh` then `flatpak-builder --force-clean build packaging/flatpak/io.github.hakergeniusz.Emoxidize.json` |
-
-Debian builds two packages: `emoxidize` and
-`gnome-shell-extension-emoxidize`. The Fedora spec likewise has the `bridge`
-subpackage. The Flatpak manifest vendors cargo dependencies via
-`generate-sources.sh` (needs `flatpak-cargo-generator.py`).
-
-To install system-wide from source: copy `target/release/emoxidize` to
-`/usr/bin`, the desktop/metainfo/icon files from `data/` to their usual
-`/usr/share/{applications,metainfo,icons/hicolor/…}` locations, the schema
-into `/usr/share/glib-2.0/schemas/` followed by
+To install a locally built binary system-wide: install `blood/emoxidize` to
+`/usr/bin/emoxidize`, the desktop, metainfo and icon files from `blood/data/`
+to `/usr/share/{applications,metainfo,icons/hicolor/…}`, and the schema to
+`/usr/share/glib-2.0/schemas/` then run
 `glib-compile-schemas /usr/share/glib-2.0/schemas/`.
 
 ## Emoji data
 
-The catalog (`src/emoji_data.rs`) is **generated** exclusively from public
+The catalog (`blood/src/emoji_data.blood`) is generated from public
 Unicode data — [emoji-test.txt](https://www.unicode.org/Public/emoji/latest/emoji-test.txt)
 (canonical sequences, grouping and ordering) and the CLDR English
 [annotations](https://github.com/unicode-org/cldr-json) (short names and search
@@ -177,42 +161,33 @@ python3 tools/gen_emoji_data.py
 The UI is available in English, Polish, German, French and Spanish.
 The language follows `EMOXIDIZE_LANG` (explicit override) → `LANGUAGE` →
 `LC_ALL` → `LC_MESSAGES` → `LANG` (like gettext); set `EMOXIDIZE_LANG=pl` (or `de`, `fr`, `es`, `en`) to override it. Strings live
-in `src/i18n.rs` — one match per language, keyed by the English source
+in `blood/src/i18n.blood` — one match per language, keyed by the English source
 string, with English as the fallback. A locale of C/POSIX disables translations entirely (English), matching gettext. Layout notes for translators: every
 translation must keep the same `{}` placeholders in the same order as the
-English source. The emoji catalog (`src/emoji_data.rs`, names and search
+English source. The emoji catalog (`blood/src/emoji_data.blood`, names and search
 keywords from Unicode CLDR) is not translated.
 
 ## Repository layout
 
 ```
-blood/               Blood 0.0.26 rewrite (beta fork)
-  src/main.blood     direct GTK4/libadwaita UI, single-instance lifecycle, prefs
-  src/logic.blood    pure picker logic: search ranking, tones, geometry
-  src/store.blood    recents persistence
-  src/i18n.blood     built-in en/pl/de/fr/es translations
-  src/emoji_data.blood generated Unicode/CLDR catalog (1,920 emoji)
-  shim/              headerless C23 GTK/GIO/CSS shim
-  data/              Blood fork schema, desktop, metainfo, red icons
-  pkg/               copied helper packages and lockfile
-src/main.rs          original Rust CLI handling, GTK/adw init, single-instance GApplication
-src/window.rs        picker window: grid, search, categories, keyboard,
-                     selection pipeline, live settings
-src/prefs.rs         preferences window
-src/extension.rs     GNOME Shell paste-bridge client (D-Bus)
-src/store.rs         recents persistence (XDG_DATA_HOME)
-src/emoji_data.rs    generated Unicode/CLDR emoji catalog
-data/                GSettings schema, desktop file, metainfo, icon set
-extension/           GNOME Shell paste bridge (emoxidize@hakergeniusz)
-packaging/           Arch PKGBUILD, Debian dir, Fedora spec, Flatpak manifest
-tools/               emoji-data generator (public Unicode sources)
-SPEC.md              black-box observation spec (evidence of the clean room)
+blood/
+  src/main.blood         direct GTK4/libadwaita UI, single-instance lifecycle, prefs
+  src/logic.blood        pure picker logic: search ranking, tones, geometry
+  src/store.blood        recents persistence
+  src/i18n.blood         built-in en/pl/de/fr/es translations
+  src/emoji_data.blood   Unicode/CLDR catalog (1,920 emoji)
+  shim/                  headerless C23 GTK/GIO/CSS shim
+  data/                  schema, desktop, metainfo, red icon set
+  pkg/gioextra/          settings/clipboard/D-Bus helper package
+extension/               GNOME Shell paste bridge (emoxidize@hakergeniusz)
+packaging/flatpak/       Flatpak manifest (io.github.hakergeniusz.Emoxidize)
+tools/                   emoji-data generator (public Unicode sources)
+SPEC.md                  behavior specification
 ```
 
 ## License
 
-The Blood fork under `blood/` is licensed under **MITNC-1.0 (MIT + NO CLAUDE)**
-— see [LICENSE](LICENSE).
+Emoxidize is licensed under **MITNC-1.0 (MIT + NO CLAUDE)** — see [LICENSE](LICENSE).
 
 The original Emoxidize code and the `blood-gtk` dependency remain under the MIT
 License. Their copyright and permission notices are preserved in

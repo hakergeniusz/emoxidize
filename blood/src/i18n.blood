@@ -150,6 +150,13 @@ priv fn pl(key: str) -> Option<str> {
         "Keyboard shortcut" => .Some("Skrót klawiaturowy")
         "Add this command to your system's keyboard settings to open Emoxidize with a shortcut" => .Some("Dodaj to polecenie do ustawień klawiatury systemu, aby otwierać Emoxidize skrótem")
         "Copy command" => .Some("Kopiuj polecenie")
+        "Settings" => .Some("Ustawienia")
+        "Theme" => .Some("Motyw")
+        "Light" => .Some("Jasny")
+        "Dark" => .Some("Ciemny")
+        "About Emoxidize" => .Some("O Emoxidize")
+        "Main menu" => .Some("Menu główne")
+        "Single-instance emoji picker" => .Some("Jednoinstancyjny wybór emoji")
         _ => .None
     }
 }
@@ -193,6 +200,13 @@ priv fn de(key: str) -> Option<str> {
         "Keyboard shortcut" => .Some("Tastaturkürzel")
         "Add this command to your system's keyboard settings to open Emoxidize with a shortcut" => .Some("Füge diesen Befehl in den Tastatureinstellungen deines Systems hinzu, um Emoxidize mit einem Kürzel zu öffnen")
         "Copy command" => .Some("Befehl kopieren")
+        "Settings" => .Some("Einstellungen")
+        "Theme" => .Some("Design")
+        "Light" => .Some("Hell")
+        "Dark" => .Some("Dunkel")
+        "About Emoxidize" => .Some("Über Emoxidize")
+        "Main menu" => .Some("Hauptmenü")
+        "Single-instance emoji picker" => .Some("Einzelinstanz-Emoji-Auswahl")
         _ => .None
     }
 }
@@ -236,6 +250,13 @@ priv fn fr(key: str) -> Option<str> {
         "Keyboard shortcut" => .Some("Raccourci clavier")
         "Add this command to your system's keyboard settings to open Emoxidize with a shortcut" => .Some("Ajoutez cette commande aux paramètres clavier de votre système pour ouvrir Emoxidize avec un raccourci")
         "Copy command" => .Some("Copier la commande")
+        "Settings" => .Some("Paramètres")
+        "Theme" => .Some("Thème")
+        "Light" => .Some("Clair")
+        "Dark" => .Some("Sombre")
+        "About Emoxidize" => .Some("À propos d’Emoxidize")
+        "Main menu" => .Some("Menu principal")
+        "Single-instance emoji picker" => .Some("Sélecteur d’emojis à instance unique")
         _ => .None
     }
 }
@@ -279,6 +300,13 @@ priv fn es(key: str) -> Option<str> {
         "Keyboard shortcut" => .Some("Atajo de teclado")
         "Add this command to your system's keyboard settings to open Emoxidize with a shortcut" => .Some("Añade este comando a la configuración de teclado de tu sistema para abrir Emoxidize con un atajo")
         "Copy command" => .Some("Copiar comando")
+        "Settings" => .Some("Ajustes")
+        "Theme" => .Some("Tema")
+        "Light" => .Some("Claro")
+        "Dark" => .Some("Oscuro")
+        "About Emoxidize" => .Some("Acerca de Emoxidize")
+        "Main menu" => .Some("Menú principal")
+        "Single-instance emoji picker" => .Some("Selector de emojis de instancia única")
         _ => .None
     }
 }

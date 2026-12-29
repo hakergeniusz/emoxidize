@@ -1,10 +1,11 @@
 {
-  "id": "io.github.hakergeniusz.Emoxidize",
+  "app-id": "io.github.hakergeniusz.Emoxidize",
+  "branch": "stable",
   "runtime": "org.gnome.Platform",
-  "runtime-version": "49",
+  "runtime-version": "51",
   "sdk": "org.gnome.Sdk",
   "sdk-extensions": [
-    "org.freedesktop.Sdk.Extension.rust-stable"
+    "org.freedesktop.Sdk.Extension.llvm23"
   ],
   "command": "emoxidize",
   "finish-args": [
@@ -17,40 +18,55 @@
     "--own-name=io.github.hakergeniusz.Emoxidize"
   ],
   "build-options": {
-    "append-path": "/usr/lib/sdk/rust-stable/bin",
+    "append-path": "/usr/lib/sdk/llvm23/bin",
     "env": {
-      "CARGO_HOME": "/run/build/emoxidize/cargo",
-      "RUST_BACKTRACE": "1"
-    }
+      "BLOOD_CC": "clang",
+      "BLOOD_PKG_CACHE": "/run/build/blood-pkg-cache"
+    },
+    "build-args": [
+      "--share=network"
+    ]
   },
   "modules": [
     {
       "name": "emoxidize",
       "buildsystem": "simple",
       "build-commands": [
-        "cargo --version",
-        "cargo build --offline --release",
-        "install -Dm755 target/release/emoxidize -t /app/bin/",
-        "install -Dm644 data/io.github.hakergeniusz.Emoxidize.desktop -t /app/share/applications/",
-        "install -Dm644 data/io.github.hakergeniusz.Emoxidize.metainfo.xml -t /app/share/metainfo/",
-        "install -Dm644 data/io.github.hakergeniusz.Emoxidize.svg /app/share/icons/hicolor/scalable/apps/io.github.hakergeniusz.Emoxidize.svg",
-        "install -Dm644 data/io.github.hakergeniusz.Emoxidize-symbolic.svg /app/share/icons/hicolor/symbolic/apps/io.github.hakergeniusz.Emoxidize-symbolic.svg",
-        "for size in 16 24 32 48 64 128 256; do install -Dm644 data/icons/hicolor/${size}x${size}/apps/io.github.hakergeniusz.Emoxidize.png /app/share/icons/hicolor/${size}x${size}/apps/io.github.hakergeniusz.Emoxidize.png; done",
-        "install -Dm644 data/io.github.hakergeniusz.Emoxidize.gschema.xml /app/share/glib-2.0/schemas/io.github.hakergeniusz.Emoxidize.gschema.xml",
+        "export PATH=\"$PWD/toolchain:$PATH\" && export BLOOD_STD_STORE=\"$PWD/toolchain/std-store\" && cd blood && blood build --release emoxidize.main -o emoxidize && install -Dm755 emoxidize /app/bin/emoxidize",
+        "install -Dm644 blood/data/io.github.hakergeniusz.Emoxidize.desktop /app/share/applications/io.github.hakergeniusz.Emoxidize.desktop",
+        "install -Dm644 blood/data/io.github.hakergeniusz.Emoxidize.metainfo.xml /app/share/metainfo/io.github.hakergeniusz.Emoxidize.metainfo.xml",
+        "install -Dm644 blood/data/io.github.hakergeniusz.Emoxidize.svg /app/share/icons/hicolor/scalable/apps/io.github.hakergeniusz.Emoxidize.svg",
+        "install -Dm644 blood/data/io.github.hakergeniusz.Emoxidize-symbolic.svg /app/share/icons/hicolor/symbolic/apps/io.github.hakergeniusz.Emoxidize-symbolic.svg",
+        "for size in 16 24 32 48 64 128 256; do install -Dm644 blood/data/icons/hicolor/${size}x${size}/apps/io.github.hakergeniusz.Emoxidize.png /app/share/icons/hicolor/${size}x${size}/apps/io.github.hakergeniusz.Emoxidize.png; done",
+        "install -Dm644 blood/data/io.github.hakergeniusz.Emoxidize.gschema.xml /app/share/glib-2.0/schemas/io.github.hakergeniusz.Emoxidize.gschema.xml",
         "glib-compile-schemas /app/share/glib-2.0/schemas",
-        "mkdir -p /app/share/dbus-1/services",
-        "printf '[D-BUS Service]\\nName=io.github.hakergeniusz.Emoxidize\\nExec=/app/bin/emoxidize --gapplication-service\\n' > /app/share/dbus-1/services/io.github.hakergeniusz.Emoxidize.service"
+        "mkdir -p /app/share/dbus-1/services; printf '[D-BUS Service]\\nName=io.github.hakergeniusz.Emoxidize\\nExec=/app/bin/emoxidize --gapplication-service\\n' > /app/share/dbus-1/services/io.github.hakergeniusz.Emoxidize.service",
+        "install -Dm644 LICENSE /app/share/licenses/io.github.hakergeniusz.Emoxidize/LICENSE",
+        "install -Dm644 NOTICE /app/share/licenses/io.github.hakergeniusz.Emoxidize/NOTICE",
+        "install -Dm644 LICENSES/original-MIT.txt /app/share/licenses/io.github.hakergeniusz.Emoxidize/LICENSES/original-MIT.txt",
+        "install -Dm644 LICENSES/blood-gtk-MIT.txt /app/share/licenses/io.github.hakergeniusz.Emoxidize/LICENSES/blood-gtk-MIT.txt"
       ],
       "sources": [
         {
-          "type": "git",
-          "url": "https://github.com/hakergeniusz/emoxidize.git",
-          "tag": "v1.0.0-beta.1",
-          "commit": "d27f82f58db310371a01d9e967283690d6f782b7"
+          "type": "archive",
+          "url": "https://github.com/anomalyco/blood/releases/download/v0.0.26/blood-0.0.26-linux-x86_64.tar.gz",
+          "sha256": "48d8559540831112ae35d5699db990eec5176566eee8e3ac29505fd34e62c1e6",
+          "strip-components": 0,
+          "dest": "toolchain"
         },
-        "generated-cargo-sources.json"
+        {
+          "type": "dir",
+          "path": "../..",
+          "skip": [
+            ".git",
+            ".agents",
+            ".freebuff",
+            "target",
+            "dist",
+            "blood/data/gschemas.compiled"
+          ]
+        }
       ]
     }
-  ],
-  "branch": "1.0.0-beta.1"
+  ]
 }

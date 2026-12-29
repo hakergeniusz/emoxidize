@@ -5,15 +5,16 @@
   <name>Emoxidize</name>
   <summary>Single-instance GTK4 emoji picker</summary>
   <developer_name>hakergeniusz</developer_name>
-  <project_license>MIT</project_license>
+  <project_license>LicenseRef-MITNC-1.0</project_license>
   <metadata_license>MIT</metadata_license>
   <description>
     <p>
-      Emoxidize is a fast, single-instance emoji picker built with GTK4 and
-      libadwaita. It presents a searchable grid of all canonical Unicode
-      emojis, grouped into Recents, Smileys, People, Animals, Food, Travel,
-      Activities, Objects, Symbols and Flags, with live search over CLDR
-      names and keywords, skin-tone support and configurable grid columns.
+      Emoxidize is a fast, single-instance emoji picker built in Blood with
+      GTK4 and libadwaita. It presents a searchable grid of all canonical
+      Unicode emojis, grouped into Recents, Smileys, People, Animals, Food,
+      Travel, Activities, Objects, Symbols and Flags, with live search over
+      CLDR names and keywords, skin-tone support, configurable grid columns,
+      a hamburger menu with theme selection and a native GNOME About window.
     </p>
     <p>
       Selecting an emoji copies it to the clipboard and dismisses the picker
@@ -21,9 +22,11 @@
     </p>
   </description>
   <releases>
-    <release version="1.0.0" date="2026-11-02">
+    <release version="1.0.0" date="2026-12-29">
       <description>
-        <p>Initial release.</p>
+        <p>Native Blood rewrite replaces the Rust implementation: searchable
+        emoji grid, skin tones, multi-emoji mode, GNOME Shell paste bridge,
+        hamburger menu with Settings/Theme/About and Flatpak packaging.</p>
       </description>
     </release>
   </releases>
