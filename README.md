@@ -1,6 +1,6 @@
 # Emoxidize
 
-**Emoxidize — a single-instance GTK4/libadwaita emoji picker, implemented in Blood 0.0.26 with `blood-gtk` and specified in `SPEC.md`. The Blood implementation replaces the archived Rust original and uses the `io.github.hakergeniusz.Emoxidize` app ID; it is licensed under MITNC-1.0.**
+**Emoxidize — a single-instance GTK4/libadwaita emoji picker, implemented in Blood 0.0.26 with `blood-gtk` and specified in `SPEC.md`. The Blood implementation replaces the archived Rust original and uses the `io.github.hakergeniusz.Emoxidize` app ID; it is licensed under MITNC-1.0-Contributor.**
 
 Emoxidize is a single-instance GTK4/libadwaita emoji picker implemented in
 Blood 0.0.26 using `blood-gtk`. It implements the behaviour documented in
@@ -187,7 +187,14 @@ SPEC.md                  behavior specification
 
 ## License
 
-Emoxidize is licensed under **MITNC-1.0 (MIT + NO CLAUDE)** — see [LICENSE](LICENSE).
+Emoxidize is licensed under **MITNC-1.0-Contributor (MIT + NO CLAUDE)** — see [LICENSE](LICENSE).
+
+MITNC-1.0-Contributor excludes Anthropic PBC and its affiliates from using
+the work, including for model training, evaluation, or product use.
+Independent users may still use Claude and Claude Code for their own
+non-Anthropic work in ephemeral sessions. See [`AGENTS.md`](AGENTS.md) for the
+practical Claude and AI-agent rules.
+
 
 The original Emoxidize code and the `blood-gtk` dependency remain under the MIT
 License. Their copyright and permission notices are preserved in

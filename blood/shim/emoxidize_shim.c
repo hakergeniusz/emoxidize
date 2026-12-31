@@ -1237,7 +1237,7 @@ void blood_emo_show_about(uint64_t parent, const char *app_name, const char *ico
         adw_about_window_set_release_notes_version(g_about_window, version ? version : "1.0.0");
         adw_about_window_set_release_notes(g_about_window, release_notes ? release_notes : "");
         adw_about_window_set_license_type(g_about_window, 1 /* GTK_LICENSE_CUSTOM */);
-        adw_about_window_set_license(g_about_window, license_text ? license_text : "MITNC-1.0");
+        adw_about_window_set_license(g_about_window, license_text ? license_text : "MITNC-1.0-Contributor");
     }
     gtk_window_present(g_about_window);
 }

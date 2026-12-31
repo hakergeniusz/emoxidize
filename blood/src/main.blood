@@ -10,7 +10,7 @@ const APP_VERSION: str = "1.0.0"
 const WEBSITE_URL: str = "https://github.com/hakergeniusz/emoxidize"
 const ISSUE_URL: str = "https://github.com/hakergeniusz/emoxidize/issues"
 const ABOUT_RELEASE_NOTES: str = "<p>Emoji picker rewritten in Blood: live search, skin tones, multi-emoji mode, GNOME Shell paste bridge, theme selector and a native GNOME About page.</p>"
-const ABOUT_LICENSE: str = "MITNC-1.0 (MIT + NO CLAUDE)\n\nOriginal MIT notices preserved in NOTICE and LICENSES/."
+const ABOUT_LICENSE: str = "MITNC-1.0-Contributor (MIT + NO CLAUDE)\n\nOriginal MIT notices preserved in NOTICE and LICENSES/."
 
 const KEY_ESCAPE: i64 = 0xff1bi64
 const KEY_UP: i64 = 0xff52i64
