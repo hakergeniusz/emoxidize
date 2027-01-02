@@ -1231,7 +1231,7 @@ void blood_emo_show_about(uint64_t parent, const char *app_name, const char *ico
         adw_about_window_set_version(g_about_window, version ? version : "1.0.0");
         adw_about_window_set_comments(g_about_window, comments ? comments : "");
         adw_about_window_set_developer_name(g_about_window, developer ? developer : "hakergeniusz");
-        adw_about_window_set_copyright(g_about_window, copyright ? copyright : "© 2026 hakergeniusz");
+        adw_about_window_set_copyright(g_about_window, copyright ? copyright : "© 2027 hakergeniusz");
         adw_about_window_set_website(g_about_window, website ? website : "");
         adw_about_window_set_issue_url(g_about_window, issue_url ? issue_url : "");
         adw_about_window_set_release_notes_version(g_about_window, version ? version : "1.0.0");
