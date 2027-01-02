@@ -707,7 +707,7 @@ priv fn process_event(mut p: Picker, ev: gobject.RawEvent, text: str)
 
 priv fn open_about(p: Picker) needs { Emo } {
     show_about(p.win, "Emoxidize", BLOOD_APP_ID, APP_VERSION,
-        tr(p.lang, "Single-instance emoji picker"), "hakergeniusz", "© 2026 hakergeniusz",
+        tr(p.lang, "Single-instance emoji picker"), "hakergeniusz", "© 2027 hakergeniusz",
         WEBSITE_URL, ISSUE_URL, ABOUT_RELEASE_NOTES, ABOUT_LICENSE)
 }
 
